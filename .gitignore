@@ -1,9 +1,6 @@
 node_modules/
-build/
-dist/
-coverage/
-.DS_Store
+.wrangler/
+.dev.vars
 *.log
-.env*
-!.env.example
-.neon
+dist/
+src/_html.js
