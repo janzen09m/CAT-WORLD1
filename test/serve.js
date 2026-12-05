@@ -1,0 +1,13 @@
+import worker from '../src/worker.js';
+import { makeD1 } from './d1mock.js';
+const env = { DB: makeD1(), DEV: '1' };
+const call = (path, body) => worker.fetch(new Request('http://x/api/' + path, { method: 'POST', headers: { 'x-dev': '1', 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }), env).then(r => r.json());
+await call('collect');
+env.DB._db.run('UPDATE players SET coins=99999, shards=400, xp=2500, kw=3,kb=2,ke=1,kl=1, streak=3, last_daily=\'2000-01-01\' WHERE id=1');
+for (const id of ['blue','epic','legendary','epic','blue']) await call('chest', { id, pay: 'coins', n: 5 });
+const st = await call('me');
+env.DB._db.run('UPDATE players SET income_t=income_t-5400000 WHERE id=1');
+for (const c of st.cats.slice(0, 4)) await call('team', { cid: c.cid, on: true });
+await call('exp/start', { cid: st.cats[5].cid, h: 4 });
+Bun.serve({ port: 8787, fetch: req => worker.fetch(req, env) });
+console.log('up');

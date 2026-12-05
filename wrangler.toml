@@ -1,10 +1,22 @@
 name = "catworld"
-compatibility_date = "2024-09-23"
-pages_build_output_dir = "./dist"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
 
-# Cloudflare D1 Database binding
-# Can be bound to Workers / Pages Functions
+[vars]
+APP_URL = "https://catworld.janzen09m.workers.dev"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "catworld"
-database_id = "your-d1-database-id-from-cloudflare-dashboard"
+database_id = "0e217eb9-f171-428a-b7ed-4b57ae31a4b8"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[triggers]
+crons = ["0 16 * * *"]
+
+# Secret (nicht hier eintragen!):  wrangler secret put BOT_TOKEN
