@@ -17,7 +17,7 @@ export function catSVG(cat, o = {}) {
   const fur = cat.f, belly = cat.g || shade(cat.f, 0.55), pc = cat.pc || shade(cat.f, -0.35);
   const dark = shade(cat.f, -0.45), line = '#2B2440';
   const rar = RAR[cat.r].color;
-  const ri = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].indexOf(cat.r);
+  const ri = cat.au != null ? (cat.au ? cat.au + 1 : 0) : ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].indexOf(cat.r);
   const p = cat.p;
   const point = p === 'siamese' ? pc : p === 'panda' ? '#1F2437' : fur; // Ohren/Pfoten/Schwanz
   const furFill = p === 'rainbow' ? `url(#${u}rb)` : fur;
@@ -104,7 +104,7 @@ export function catSVG(cat, o = {}) {
     if (p === 'robot') { eyes += `<rect x="${x - 12}" y="82" width="24" height="22" rx="6" fill="#0B1020"/><rect x="${x - 8}" y="86" width="16" height="14" rx="3" fill="${cat.e}"/><rect x="${x - 6}" y="88" width="5" height="4" rx="1" fill="#fff" opacity=".8"/>`; continue; }
     const ry = mood === 'sad' ? 14 : 16;
     eyes += `<ellipse cx="${x}" cy="92" rx="13" ry="${ry}" fill="#fff"/>
-      <ellipse cx="${x}" cy="93" rx="10.5" ry="${ry - 2.5}" fill="${cat.e}"/>
+      <ellipse cx="${x}" cy="93" rx="10.5" ry="${ry - 2.5}" fill="${x < 100 ? cat.e : (cat.e2 || cat.e)}"/>
       <ellipse cx="${x}" cy="93" rx="10.5" ry="${ry - 2.5}" fill="url(#${u}h)" opacity=".5"/>
       <ellipse cx="${x}" cy="94" rx="4.6" ry="${ry - 6}" fill="${line}"/>
       <circle cx="${x - 3.8}" cy="86.5" r="4" fill="#fff"/><circle cx="${x + 3.5}" cy="99" r="2" fill="#fff" opacity=".9"/>`;
@@ -121,7 +121,8 @@ export function catSVG(cat, o = {}) {
     : `M100 110.5V114M100 114Q95 119 88 115M100 114Q105 119 112 115`;
   s += `<path d="${mouth}" fill="none" stroke="${line}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
   if (mood === 'happy') s += `<path d="M93 118Q100 128 107 118Q100 121 93 118Z" fill="#FF8FA8" opacity=".9"/>`;
-  s += `<ellipse cx="60" cy="108" rx="9" ry="6" fill="#FF8FB1" opacity=".5"/><ellipse cx="140" cy="108" rx="9" ry="6" fill="#FF8FB1" opacity=".5"/>`;
+  const chk = cat.ch || '#FF8FB1';
+  s += `<ellipse cx="60" cy="108" rx="9" ry="6" fill="${chk}" opacity=".55"/><ellipse cx="140" cy="108" rx="9" ry="6" fill="${chk}" opacity=".55"/>`;
   const wk = p === 'tuxedo' || p === 'calico' || fur === '#FFFFFF' || fur === '#F4F7FB' ? '#8A93A8' : '#FFFFFF';
   s += `<g stroke="${wk}" stroke-width="1.8" stroke-linecap="round" opacity=".75"><path d="M52 104L28 98M52 110L26 112M54 116L32 124"/><path d="M148 104L172 98M148 110L174 112M146 116L168 124"/></g>`;
 

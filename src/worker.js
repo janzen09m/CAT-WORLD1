@@ -1,11 +1,13 @@
 // CAT WORLD – Cloudflare Worker: Telegram-Webhook + Spiel-API + Mini-App (D1)
 import {
-  RAR, RARITIES, CATS, CAT_BY_ID, CHESTS, KEY_SHARDS, PITY_EPIC, PITY_LEG, FEED_COST, PLAY_COOLDOWN_MS,
+  RARITIES, RAR, CHESTS, KEY_SHARDS, PITY_EPIC, PITY_LEG, FEED_COST, PLAY_COOLDOWN_MS,
   MAX_LVL, INCOME_CAP_H, DECAY, EXPEDITIONS, QUESTS, DAILY, WHEEL, levelOf, teamSlots, expSlots,
-  catRate, upgradeCost, decayed, moodOf, dayKey, power,
+  catRate, upgradeCost, recycleValue, decayed, moodOf, dayKey, power, accrue, rollGenes, gkeyOf, genesOf,
+  scoreOf, tierOfScore, catName, SLOTS, MARKET_FEE, ADMIN_ID,
 } from './shared.js';
 import { HTML } from './_html.js';
 
+const SCHEMA_VERSION = '2';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS players(
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, username TEXT, created INTEGER, seen INTEGER,
@@ -14,23 +16,42 @@ const SCHEMA = [
     xp INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, last_daily TEXT DEFAULT '', wheel_day TEXT DEFAULT '',
     income_t INTEGER, pity_e INTEGER NOT NULL DEFAULT 0, pity_l INTEGER NOT NULL DEFAULT 0, power INTEGER NOT NULL DEFAULT 0,
     ref INTEGER, notif INTEGER NOT NULL DEFAULT 1, last_notif INTEGER NOT NULL DEFAULT 0,
-    stats TEXT NOT NULL DEFAULT '{}', quests TEXT NOT NULL DEFAULT '{}', mg TEXT NOT NULL DEFAULT '{}')`,
-  `CREATE TABLE IF NOT EXISTS cats(pid INTEGER NOT NULL, cid INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1, lvl INTEGER NOT NULL DEFAULT 1,
-    food REAL NOT NULL DEFAULT 70, fun REAL NOT NULL DEFAULT 70, t INTEGER NOT NULL, pt INTEGER NOT NULL DEFAULT 0, team INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY(pid,cid))`,
-  `CREATE TABLE IF NOT EXISTS exped(pid INTEGER NOT NULL, slot INTEGER NOT NULL, cid INTEGER NOT NULL, start INTEGER NOT NULL, hours INTEGER NOT NULL, PRIMARY KEY(pid,slot))`,
-  `CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`,
+    stats TEXT NOT NULL DEFAULT '{}', quests TEXT NOT NULL DEFAULT '{}', mg TEXT NOT NULL DEFAULT '{}',
+    bank INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0, started INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS cats(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, gkey TEXT NOT NULL UNIQUE,
+    gf INTEGER NOT NULL, gp INTEGER NOT NULL, gm INTEGER NOT NULL, ge INTEGER NOT NULL, ga INTEGER NOT NULL, gu INTEGER NOT NULL, gc INTEGER NOT NULL,
+    score INTEGER NOT NULL, tier INTEGER NOT NULL, owner INTEGER NOT NULL, orig INTEGER NOT NULL, born INTEGER NOT NULL,
+    lvl INTEGER NOT NULL DEFAULT 1, food REAL NOT NULL DEFAULT 70, fun REAL NOT NULL DEFAULT 70, t INTEGER NOT NULL,
+    pt INTEGER NOT NULL DEFAULT 0, team INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS idx_cats_owner ON cats(owner)`,
+  `CREATE INDEX IF NOT EXISTS idx_cats_score ON cats(score)`,
+  `CREATE TABLE IF NOT EXISTS exped(pid INTEGER NOT NULL, slot INTEGER NOT NULL, cat INTEGER NOT NULL, start INTEGER NOT NULL, hours INTEGER NOT NULL, PRIMARY KEY(pid,slot))`,
+  `CREATE TABLE IF NOT EXISTS market(cat INTEGER PRIMARY KEY, seller INTEGER NOT NULL, price INTEGER NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, give INTEGER NOT NULL, want INTEGER, coins INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open', created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS bc(id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created INTEGER NOT NULL, total INTEGER NOT NULL, cursor INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS idx_power ON players(power DESC)`,
 ];
 let ready = false;
 async function ensure(env) {
   if (ready) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)').run();
+  const v = await env.DB.prepare("SELECT v FROM meta WHERE k='schema'").first();
+  if (!v || v.v !== SCHEMA_VERSION) {
+    // Umstieg auf einzigartige Katzen: alte Arten-Tabellen verwerfen, Spielerdaten (Coins, Fortschritt) bleiben erhalten
+    await env.DB.batch(['DROP TABLE IF EXISTS cats', 'DROP TABLE IF EXISTS exped'].map(s => env.DB.prepare(s)));
+    for (const col of ['bank INTEGER NOT NULL DEFAULT 0', 'blocked INTEGER NOT NULL DEFAULT 0', 'started INTEGER NOT NULL DEFAULT 0']) {
+      try { await env.DB.prepare('ALTER TABLE players ADD COLUMN ' + col).run(); } catch { /* Tabelle neu oder Spalte vorhanden */ }
+    }
+  }
   await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
+  if (!v || v.v !== SCHEMA_VERSION) await env.DB.prepare("INSERT OR REPLACE INTO meta(k,v) VALUES('schema',?)").bind(SCHEMA_VERSION).run();
   ready = true;
 }
 
 // ---------- Helfer ----------
-const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type,x-init,x-dev', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
 class Err extends Error { constructor(m, s = 400) { super(m); this.status = s; } }
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const enc = s => new TextEncoder().encode(s);
@@ -47,8 +68,9 @@ const exec = async (env, sql, ...b) => (await prep(env, sql, ...b).run()).meta.c
 const jp = (s, d = {}) => { try { return JSON.parse(s) || d; } catch { return d; } };
 const pick = a => a[Math.floor(rnd() * a.length)];
 const KEYS = ['kw', 'kb', 'ke', 'kl'];
+const adminId = env => Number(env.ADMIN_ID || ADMIN_ID);
+const clean = (s, n) => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, n);
 
-// ---------- Telegram-Auth ----------
 async function verifyInit(initData, token) {
   const sp = new URLSearchParams(initData);
   const hash = sp.get('hash');
@@ -66,31 +88,56 @@ async function verifyInit(initData, token) {
 }
 
 async function authUser(req, env) {
-  if (env.DEV === '1' && req.headers.get('x-dev')) return { id: Number(req.headers.get('x-dev')), first_name: 'Tester' };
-  if (!env.BOT_TOKEN) throw new Err('setup', 503);
-  const u = await verifyInit(req.headers.get('x-init') || '', env.BOT_TOKEN);
-  if (!u || !u.id) throw new Err('Bitte öffne das Spiel über den Telegram-Bot.', 401);
+  let u;
+  if (env.DEV === '1' && req.headers.get('x-dev')) u = { id: Number(req.headers.get('x-dev')), first_name: 'Tester' };
+  else {
+    if (!env.BOT_TOKEN) throw new Err('setup', 503);
+    u = await verifyInit(req.headers.get('x-init') || '', env.BOT_TOKEN);
+    if (!u || !u.id) throw new Err('Bitte öffne das Spiel über den Telegram-Bot.', 401);
+  }
+  const b = await first(env, 'SELECT blocked FROM players WHERE id=?', u.id);
+  if (b && b.blocked && u.id !== adminId(env)) throw new Err('Dein Konto wurde gesperrt. Bei Fragen wende dich an den Support.', 403);
   return u;
+}
+
+// ---------- Katzen ----------
+const catRow = c => ({ ...c, g: { f: c.gf, p: c.gp, m: c.gm, e: c.ge, a: c.ga, u: c.gu, c: c.gc } });
+async function mintCat(env, pid, { luck = 1, minTier = 0, maxTier = 5, team = 0, now = Date.now() } = {}) {
+  for (let i = 0; i < 400; i++) {
+    const g = rollGenes(minTier > 0 ? luck * (1 + i / 50) : luck, rnd);
+    const score = scoreOf(g), tier = tierOfScore(score);
+    if (tier < minTier || tier > maxTier) continue;
+    try {
+      const r = await prep(env,
+        `INSERT INTO cats(gkey,gf,gp,gm,ge,ga,gu,gc,score,tier,owner,orig,born,t,team) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        gkeyOf(g), g.f, g.p, g.m, g.e, g.a, g.u, g.c, score, tier, pid, pid, now, now, team).run();
+      return { id: r.meta.last_row_id, g: gkeyOf(g), s: score, ti: tier };
+    } catch (e) { if (!/UNIQUE/i.test(String(e.message || e))) throw e; }
+  }
+  throw new Err('Gerade konnte keine Katze erzeugt werden – bitte nochmal versuchen.', 500);
 }
 
 // ---------- Spieler ----------
 async function ensurePlayer(env, u, ref = null) {
   const now = Date.now();
   let p = await first(env, 'SELECT * FROM players WHERE id=?', u.id);
-  const name = (u.first_name || u.username || 'Katzenfreund').slice(0, 20);
+  const name = clean(u.first_name || u.username || 'Katzenfreund', 20) || 'Katzenfreund';
   if (!p) {
     let refOk = null;
     if (ref && ref !== u.id && (await first(env, 'SELECT id FROM players WHERE id=?', ref))) refOk = ref;
     await env.DB.batch([
       prep(env, `INSERT OR IGNORE INTO players(id,name,username,created,seen,income_t,ref,kb,coins) VALUES(?,?,?,?,?,?,?,?,?)`,
         u.id, name, u.username || null, now, now, now, refOk, refOk ? 2 : 1, refOk ? 800 : 500),
-      prep(env, `INSERT OR IGNORE INTO cats(pid,cid,t,team) VALUES(?,?,?,1)`, u.id, 1, now),
       ...(refOk ? [prep(env, 'UPDATE players SET kb=kb+1, coins=coins+300 WHERE id=?', refOk)] : []),
     ]);
     p = await first(env, 'SELECT * FROM players WHERE id=?', u.id);
     p._new = true;
   } else {
     await exec(env, 'UPDATE players SET seen=?, username=COALESCE(?,username) WHERE id=?', now, u.username || null, u.id);
+  }
+  if (!p.started && (await exec(env, 'UPDATE players SET started=1 WHERE id=? AND started=0', u.id))) {
+    await mintCat(env, u.id, { luck: 0.5, maxTier: 1, team: 1, now });
+    await refreshPower(env, u.id);
   }
   return p;
 }
@@ -124,37 +171,47 @@ const bumpStat = async (env, pid, key, n = 1, max = false) => {
   await exec(env, 'UPDATE players SET stats=? WHERE id=?', JSON.stringify(s), pid);
 };
 async function refreshPower(env, pid) {
-  const cats = await rows(env, 'SELECT cid,lvl FROM cats WHERE pid=?', pid);
+  const cats = await rows(env, 'SELECT score,lvl FROM cats WHERE owner=?', pid);
   await exec(env, 'UPDATE players SET power=? WHERE id=?', power(cats), pid);
 }
 const give = (env, pid, r) => exec(env,
   'UPDATE players SET coins=coins+?, shards=shards+?, kw=kw+?, kb=kb+?, ke=ke+?, kl=kl+? WHERE id=?',
   r.coins || 0, r.shards || 0, r.kw || 0, r.kb || 0, r.ke || 0, r.kl || 0, pid);
 
-function pendingIncome(p, cats, now) {
-  const hours = Math.min(INCOME_CAP_H, Math.max(0, (now - p.income_t) / 3600000));
-  let rate = 0, sum = 0;
-  for (const c of cats) {
-    if (!c.team) continue;
-    const mood = moodOf(decayed(c.food, c.t, now, DECAY.food), decayed(c.fun, c.t, now, DECAY.fun));
-    const r = catRate(c.cid, c.lvl);
-    rate += r;
-    sum += r * hours * (0.5 + 0.5 * mood / 100);
+// ---------- Einnahmen ----------
+const catTeamView = c => ({ score: c.score, lvl: c.lvl, food: c.food, fun: c.fun, t: c.t });
+function pendingOf(p, cats, now) {
+  const team = cats.filter(c => c.team).map(catTeamView);
+  const t1 = Math.min(now, p.income_t + INCOME_CAP_H * 3600000);
+  const live = Math.floor(accrue(team, p.income_t, t1));
+  let rate = 0, eff = 0;
+  for (const c of team) {
+    rate += catRate(c.score, c.lvl);
+    eff += catRate(c.score, c.lvl) * (0.5 + 0.5 * moodOf(decayed(c.food, c.t, now, DECAY.food), decayed(c.fun, c.t, now, DECAY.fun)) / 100);
   }
-  return { rate, pending: Math.floor(sum), hours };
+  const left = Math.max(0, INCOME_CAP_H - (now - p.income_t) / 3600000);
+  return { rate, eff: Math.round(eff), pending: p.bank + live, live, left };
+}
+// Verdiente Einnahmen sichern (in den Speicher legen), bevor sich Team, Level oder Laune ändern.
+async function settle(env, pid, now = Date.now()) {
+  const p = await first(env, 'SELECT * FROM players WHERE id=?', pid);
+  const cats = await rows(env, 'SELECT * FROM cats WHERE owner=? AND team=1', pid);
+  const { live } = pendingOf(p, cats, now);
+  await exec(env, 'UPDATE players SET bank=bank+?, income_t=? WHERE id=?', live, now, pid);
 }
 
 async function fullState(env, pid) {
   const now = Date.now();
   const p = await first(env, 'SELECT * FROM players WHERE id=?', pid);
-  const cats = await rows(env, 'SELECT * FROM cats WHERE pid=? ORDER BY cid', pid);
-  const exp = await rows(env, 'SELECT slot,cid,start,hours FROM exped WHERE pid=?', pid);
+  const cats = await rows(env, 'SELECT c.*, m.price AS price FROM cats c LEFT JOIN market m ON m.cat=c.id WHERE c.owner=? ORDER BY c.score DESC, c.id', pid);
+  const exp = await rows(env, 'SELECT slot,cat,start,hours FROM exped WHERE pid=?', pid);
   const q = questState(p, now);
   const level = levelOf(p.xp);
-  const inc = pendingIncome(p, cats, now);
+  const inc = pendingOf(p, cats, now);
   const stats = jp(p.stats);
   const mg = jp(p.mg);
   const day = dayKey(now);
+  const inbox = (await first(env, "SELECT COUNT(*) n FROM trades WHERE to_id=? AND status='open'", pid)).n;
   return {
     now,
     p: {
@@ -162,33 +219,33 @@ async function fullState(env, pid) {
       xp: p.xp, level, slots: teamSlots(level), expSlots: expSlots(level), streak: p.streak,
       dailyReady: p.last_daily !== day, nextDay: p.last_daily === day ? p.streak : p.last_daily === dayKey(now - 86400000) ? (p.streak % 7) + 1 : 1, wheelReady: p.wheel_day !== day, pityE: p.pity_e, pityL: p.pity_l,
       power: p.power, notif: !!p.notif, stats, mgLeft: Math.max(0, 8 - (mg.day === day ? mg.plays || 0 : 0)),
-      created: p.created,
+      created: p.created, admin: pid === adminId(env), inbox,
     },
     cats: cats.map(c => ({
-      cid: c.cid, n: c.n, lvl: c.lvl, team: !!c.team, pt: c.pt,
+      cid: c.id, g: c.gkey, s: c.score, ti: c.tier, lvl: c.lvl, team: !!c.team, pt: c.pt, price: c.price || 0,
       food: Math.round(decayed(c.food, c.t, now, DECAY.food)), fun: Math.round(decayed(c.fun, c.t, now, DECAY.fun)),
     })),
-    exp,
+    exp: exp.map(e => ({ slot: e.slot, cid: e.cat, start: e.start, hours: e.hours })),
     quests: pickQuests(q.d).map(x => ({ k: x.k, p: Math.min(x.n, q.p[x.k] || 0), claimed: !!q.c[x.k] })),
-    inc: { rate: inc.rate, pending: inc.pending, since: p.income_t },
+    inc: { rate: inc.rate, eff: inc.eff, pending: inc.pending, since: p.income_t, left: inc.left },
   };
 }
 
 // ---------- Aktionen ----------
 const A = {};
 
-A.me = async (env, u, b) => {
+A.me = async (env, u) => {
   await ensurePlayer(env, u);
   return fullState(env, u.id);
 };
 
 A.collect = async (env, u) => {
   const p = await first(env, 'SELECT * FROM players WHERE id=?', u.id);
-  const cats = await rows(env, 'SELECT * FROM cats WHERE pid=?', u.id);
+  const cats = await rows(env, 'SELECT * FROM cats WHERE owner=? AND team=1', u.id);
   const now = Date.now();
-  const { pending } = pendingIncome(p, cats, now);
+  const { pending } = pendingOf(p, cats, now);
   if (pending < 1) throw new Err('Noch nichts zum Einsammeln.');
-  const ch = await exec(env, 'UPDATE players SET coins=coins+?, income_t=? WHERE id=? AND income_t=?', pending, now, u.id, p.income_t);
+  const ch = await exec(env, 'UPDATE players SET coins=coins+?, bank=0, income_t=? WHERE id=? AND income_t=? AND bank=?', pending, now, u.id, p.income_t, p.bank);
   if (!ch) throw new Err('Bitte nochmal versuchen.');
   await addXp(env, u.id, 5);
   await bump(env, u.id, 'collect');
@@ -197,10 +254,15 @@ A.collect = async (env, u) => {
 };
 
 async function ownCat(env, pid, cid) {
-  const c = await first(env, 'SELECT * FROM cats WHERE pid=? AND cid=?', pid, Number(cid));
+  const c = await first(env, 'SELECT * FROM cats WHERE id=? AND owner=?', Number(cid), pid);
   if (!c) throw new Err('Diese Katze gehört dir nicht.');
   return c;
 }
+async function assertFree(env, c) {
+  if (await first(env, 'SELECT 1 x FROM exped WHERE cat=?', c.id)) throw new Err('Diese Katze ist gerade auf Expedition.');
+  if (await first(env, 'SELECT 1 x FROM market WHERE cat=?', c.id)) throw new Err('Diese Katze steht auf dem Markt. Nimm sie zuerst vom Markt.');
+}
+const label = c => `${catName(c.id)} #${c.id}`;
 
 A.care = async (env, u, b) => {
   const c = await ownCat(env, u.id, b.cid);
@@ -210,13 +272,15 @@ A.care = async (env, u, b) => {
     if (food > 92) throw new Err('Satt und zufrieden! 😸');
     const ch = await exec(env, 'UPDATE players SET coins=coins-? WHERE id=? AND coins>=?', FEED_COST, u.id, FEED_COST);
     if (!ch) throw new Err('Nicht genug Coins.');
-    await exec(env, 'UPDATE cats SET food=?, fun=?, t=? WHERE pid=? AND cid=?', Math.min(100, food + 45), fun, now, u.id, c.cid);
+    await settle(env, u.id, now);
+    await exec(env, 'UPDATE cats SET food=?, fun=?, t=? WHERE id=?', Math.min(100, food + 45), fun, now, c.id);
     await bump(env, u.id, 'feed'); await addXp(env, u.id, 3);
     return { msg: '🐟 Lecker!' };
   }
   if (b.act === 'play') {
     if (now - c.pt < PLAY_COOLDOWN_MS) throw new Err(`Die Katze ist noch müde – in ${Math.ceil((PLAY_COOLDOWN_MS - (now - c.pt)) / 60000)} Min. wieder.`);
-    await exec(env, 'UPDATE cats SET food=?, fun=?, t=?, pt=? WHERE pid=? AND cid=?', Math.max(0, food - 4), Math.min(100, fun + 45), now, now, u.id, c.cid);
+    await settle(env, u.id, now);
+    await exec(env, 'UPDATE cats SET food=?, fun=?, t=?, pt=? WHERE id=?', Math.max(0, food - 4), Math.min(100, fun + 45), now, now, c.id);
     await bump(env, u.id, 'play'); await addXp(env, u.id, 3);
     return { msg: '🧶 Das hat Spaß gemacht!' };
   }
@@ -226,80 +290,71 @@ A.care = async (env, u, b) => {
 A.team = async (env, u, b) => {
   const c = await ownCat(env, u.id, b.cid);
   const p = await first(env, 'SELECT xp FROM players WHERE id=?', u.id);
-  const cnt = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE pid=? AND team=1', u.id)).n;
+  const cnt = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE owner=? AND team=1', u.id)).n;
   const on = b.on ? 1 : 0;
+  if (on && !c.team) await assertFree(env, c);
   if (on && !c.team && cnt >= teamSlots(levelOf(p.xp))) throw new Err('Alle Team-Plätze sind belegt. Du schaltest mit höherem Level weitere frei.');
-  // Einnahmen bis jetzt sichern, damit sich die Rate nicht rückwirkend ändert
-  const pl = await first(env, 'SELECT * FROM players WHERE id=?', u.id);
-  const cats = await rows(env, 'SELECT * FROM cats WHERE pid=?', u.id);
-  const now = Date.now();
-  const { pending } = pendingIncome(pl, cats, now);
-  await env.DB.batch([
-    prep(env, 'UPDATE players SET coins=coins+?, income_t=? WHERE id=?', pending, now, u.id),
-    prep(env, 'UPDATE cats SET team=? WHERE pid=? AND cid=?', on, u.id, c.cid),
-  ]);
-  return { msg: on ? 'Im Team!' : 'Aus dem Team genommen.' };
+  await settle(env, u.id);   // bereits verdiente Coins bleiben im Speicher und gehen nicht verloren
+  await exec(env, 'UPDATE cats SET team=? WHERE id=?', on, c.id);
+  return { msg: on ? 'Im Team!' : 'Aus dem Team genommen. Deine verdienten Coins bleiben gespeichert.' };
 };
 
 A.upgrade = async (env, u, b) => {
   const c = await ownCat(env, u.id, b.cid);
   if (c.lvl >= MAX_LVL) throw new Err('Maximales Level erreicht.');
-  const cost = upgradeCost(c.cid, c.lvl);
+  const cost = upgradeCost(c.tier, c.lvl);
   const ch = await exec(env, 'UPDATE players SET shards=shards-? WHERE id=? AND shards>=?', cost, u.id, cost);
   if (!ch) throw new Err(`Du brauchst ${cost} Sternensplitter.`);
-  const pl = await first(env, 'SELECT * FROM players WHERE id=?', u.id);
-  const cats = await rows(env, 'SELECT * FROM cats WHERE pid=?', u.id);
-  const now = Date.now();
-  const { pending } = pendingIncome(pl, cats, now);
-  await env.DB.batch([
-    prep(env, 'UPDATE players SET coins=coins+?, income_t=? WHERE id=?', pending, now, u.id),
-    prep(env, 'UPDATE cats SET lvl=lvl+1 WHERE pid=? AND cid=?', u.id, c.cid),
-  ]);
+  await settle(env, u.id);
+  await exec(env, 'UPDATE cats SET lvl=lvl+1 WHERE id=?', c.id);
   await refreshPower(env, u.id); await addXp(env, u.id, 10); await bump(env, u.id, 'upgrade');
-  return { msg: `${CAT_BY_ID[c.cid].n} ist jetzt Level ${c.lvl + 1}!` };
+  return { msg: `${label(c)} ist jetzt Level ${c.lvl + 1}!` };
 };
 
-function rollRarity(odds) {
-  let r = rnd() * 100, acc = 0;
-  for (const k of RARITIES) { acc += odds[k] || 0; if (r < acc) return k; }
-  return Object.keys(odds)[0];
-}
+A.recycle = async (env, u, b) => {
+  const c = await ownCat(env, u.id, b.cid);
+  await assertFree(env, c);
+  const sh = recycleValue(c.score);
+  await settle(env, u.id);
+  if (!(await exec(env, 'UPDATE cats SET owner=0, team=0 WHERE id=? AND owner=?', c.id, u.id))) throw new Err('Bitte nochmal versuchen.');
+  await give(env, u.id, { shards: sh });
+  await refreshPower(env, u.id);
+  return { msg: `${label(c)} wurde verabschiedet: +${sh} ✨` };
+};
 
 A.chest = async (env, u, b) => {
   const ch = CHESTS[b.id];
   if (!ch) throw new Err('Unbekannte Truhe.');
   const n = b.n === 5 ? 5 : 1;
+  let paid;
   if (b.pay === 'key') {
     const k = ch.key;
     if (!(await exec(env, `UPDATE players SET ${k}=${k}-? WHERE id=? AND ${k}>=?`, n, u.id, n))) throw new Err('Nicht genug Schlüssel.');
+    paid = { [k]: n };
   } else {
     const price = Math.round(ch.price * n * (n === 5 ? 0.9 : 1));
     if (!(await exec(env, 'UPDATE players SET coins=coins-? WHERE id=? AND coins>=?', price, u.id, price))) throw new Err('Nicht genug Coins.');
+    paid = { coins: price };
   }
-  const pl = await first(env, 'SELECT pity_e,pity_l FROM players WHERE id=?', u.id);
-  let pe = pl.pity_e, plg = pl.pity_l;
-  const owned = new Set((await rows(env, 'SELECT cid FROM cats WHERE pid=?', u.id)).map(r => r.cid));
   const res = [];
-  let shards = 0;
-  const stmts = [];
-  const now = Date.now();
-  for (let i = 0; i < n; i++) {
-    let r = rollRarity(ch.odds);
-    const idx = x => RARITIES.indexOf(x);
+  try {
+    const pl = await first(env, 'SELECT pity_e,pity_l FROM players WHERE id=?', u.id);
+    let pe = pl.pity_e, plg = pl.pity_l;
     const usesE = ch.id !== 'wooden', usesL = ch.id === 'epic' || ch.id === 'legendary';
-    if (usesL && plg + 1 >= PITY_LEG && idx(r) < 4) r = 'legendary';
-    else if (usesE && pe + 1 >= PITY_EPIC && idx(r) < 3) r = 'epic';
-    if (usesE) pe = idx(r) >= 3 ? 0 : pe + 1;
-    if (usesL) plg = idx(r) >= 4 ? 0 : plg + 1;
-    const cat = pick(CATS.filter(c => c.r === r));
-    const dup = owned.has(cat.id);
-    owned.add(cat.id);
-    if (dup) { shards += RAR[r].dup; stmts.push(prep(env, 'UPDATE cats SET n=n+1 WHERE pid=? AND cid=?', u.id, cat.id)); }
-    else stmts.push(prep(env, 'INSERT OR IGNORE INTO cats(pid,cid,t) VALUES(?,?,?)', u.id, cat.id, now));
-    res.push({ cid: cat.id, dup, shards: dup ? RAR[r].dup : 0 });
+    for (let i = 0; i < n; i++) {
+      let minTier = 0;
+      if (usesL && plg + 1 >= PITY_LEG) minTier = 4;
+      else if (usesE && pe + 1 >= PITY_EPIC) minTier = 3;
+      const cat = await mintCat(env, u.id, { luck: ch.luck, minTier });
+      if (usesE) pe = cat.ti >= 3 ? 0 : pe + 1;
+      if (usesL) plg = cat.ti >= 4 ? 0 : plg + 1;
+      res.push({ cid: cat.id, g: cat.g, s: cat.s, ti: cat.ti });
+    }
+    await exec(env, 'UPDATE players SET pity_e=?, pity_l=? WHERE id=?', pe, plg, u.id);
+  } catch (e) {
+    if (!res.length) await give(env, u.id, paid);   // nichts geliefert → Einsatz zurück
+    throw e;
   }
-  stmts.push(prep(env, 'UPDATE players SET shards=shards+?, pity_e=?, pity_l=? WHERE id=?', shards, pe, plg, u.id));
-  await env.DB.batch(stmts);
   await refreshPower(env, u.id);
   await addXp(env, u.id, 8 * n);
   await bump(env, u.id, 'chest', n);
@@ -318,16 +373,16 @@ A.expStart = async (env, u, b) => {
   const c = await ownCat(env, u.id, b.cid);
   const ex = EXPEDITIONS.find(e => e.h === b.h);
   if (!ex) throw new Err('Ungültige Dauer.');
+  await assertFree(env, c);
   const p = await first(env, 'SELECT xp FROM players WHERE id=?', u.id);
-  const cur = await rows(env, 'SELECT slot,cid FROM exped WHERE pid=?', u.id);
-  if (cur.some(e => e.cid === c.cid)) throw new Err('Diese Katze ist schon unterwegs.');
+  const cur = await rows(env, 'SELECT slot,cat FROM exped WHERE pid=?', u.id);
   const max = expSlots(levelOf(p.xp));
   let slot = -1;
   for (let s = 0; s < max; s++) if (!cur.some(e => e.slot === s)) { slot = s; break; }
   if (slot < 0) throw new Err('Alle Expeditions-Plätze sind belegt.');
-  await exec(env, 'INSERT INTO exped(pid,slot,cid,start,hours) VALUES(?,?,?,?,?)', u.id, slot, c.cid, Date.now(), ex.h);
+  await exec(env, 'INSERT INTO exped(pid,slot,cat,start,hours) VALUES(?,?,?,?,?)', u.id, slot, c.id, Date.now(), ex.h);
   await bump(env, u.id, 'exp'); await addXp(env, u.id, 5);
-  return { msg: `${CAT_BY_ID[c.cid].n} ist auf ${ex.name} gegangen!` };
+  return { msg: `${label(c)} ist auf ${ex.name} gegangen!` };
 };
 
 A.expClaim = async (env, u, b) => {
@@ -335,15 +390,14 @@ A.expClaim = async (env, u, b) => {
   if (!e) throw new Err('Keine Expedition.');
   if (Date.now() < e.start + e.hours * 3600000) throw new Err('Noch unterwegs …');
   if (!(await exec(env, 'DELETE FROM exped WHERE pid=? AND slot=?', u.id, e.slot))) throw new Err('Bereits abgeholt.');
-  const cat = await first(env, 'SELECT lvl FROM cats WHERE pid=? AND cid=?', u.id, e.cid);
-  const ri = RARITIES.indexOf(CAT_BY_ID[e.cid].r);
-  const r = { coins: Math.round(catRate(e.cid, cat?.lvl || 1) * e.hours * 2.2 * (0.9 + rnd() * 0.2)), shards: Math.round(e.hours * (ri + 1) * 0.8) };
+  const cat = await first(env, 'SELECT score,lvl,tier FROM cats WHERE id=?', e.cat) || { score: 5, lvl: 1, tier: 0 };
+  const ri = cat.tier;
+  const r = { coins: Math.round(catRate(cat.score, cat.lvl) * e.hours * 2.2 * (0.9 + rnd() * 0.2)), shards: Math.round(e.hours * (ri + 1) * 0.8) };
   if (rnd() < Math.min(0.9, 0.06 * e.hours + 0.04 * ri)) r[ri >= 4 ? 'ke' : ri >= 2 ? 'kb' : 'kw'] = 1;
   await give(env, u.id, r);
   await addXp(env, u.id, 20 + e.hours * 3);
   return { reward: r };
 };
-
 A.daily = async (env, u) => {
   const p = await first(env, 'SELECT streak,last_daily FROM players WHERE id=?', u.id);
   const now = Date.now(), day = dayKey(now);
@@ -419,32 +473,278 @@ A.mgFinish = async (env, u, b) => {
   return { coins, shards, rewarded, left: Math.max(0, 8 - mg.plays) };
 };
 
+
 A.rename = async (env, u, b) => {
-  const name = String(b.name || '').replace(/[<>&"]/g, '').trim().slice(0, 20);
+  const name = clean(b.name, 20);
   if (name.length < 2) throw new Err('Der Name ist zu kurz.');
   await exec(env, 'UPDATE players SET name=? WHERE id=?', name, u.id);
   return { msg: 'Name gespeichert' };
 };
 A.notif = async (env, u, b) => { await exec(env, 'UPDATE players SET notif=? WHERE id=?', b.on ? 1 : 0, u.id); return {}; };
 
+const pubCat = c => ({ cid: c.id, g: c.gkey, s: c.score, ti: c.tier, lvl: c.lvl });
+
 A.top = async (env, u) => {
-  const list = await rows(env, 'SELECT id,name,power,xp FROM players ORDER BY power DESC, id LIMIT 20');
+  const list = await rows(env, 'SELECT id,name,power,xp FROM players WHERE blocked=0 ORDER BY power DESC, id LIMIT 20');
   const me = await first(env, 'SELECT power FROM players WHERE id=?', u.id);
-  const rank = (await first(env, 'SELECT COUNT(*)+1 r FROM players WHERE power>?', me.power)).r;
-  return { list: list.map(r => ({ id: r.id, name: r.name, power: r.power, level: levelOf(r.xp) })), rank, total: (await first(env, 'SELECT COUNT(*) n FROM players')).n };
+  const rank = (await first(env, 'SELECT COUNT(*)+1 r FROM players WHERE power>? AND blocked=0', me.power)).r;
+  return { list: list.map(r => ({ id: r.id, name: r.name, power: r.power, level: levelOf(r.xp) })), rank, total: (await first(env, 'SELECT COUNT(*) n FROM players WHERE blocked=0')).n };
+};
+
+// Öffentliches Profil eines Spielers (zum Stöbern und Tauschen)
+A.player = async (env, u, b) => {
+  const p = await first(env, 'SELECT id,name,power,xp,created FROM players WHERE id=? AND blocked=0', Number(b.id));
+  if (!p) throw new Err('Spieler nicht gefunden.');
+  const cats = await rows(env,
+    `SELECT c.*, (SELECT price FROM market WHERE cat=c.id) price, EXISTS(SELECT 1 FROM exped WHERE cat=c.id) away
+     FROM cats c WHERE c.owner=? ORDER BY c.score DESC LIMIT 60`, p.id);
+  const n = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE owner=?', p.id)).n;
+  return { player: { id: p.id, name: p.name, power: p.power, level: levelOf(p.xp), created: p.created, count: n }, cats: cats.map(c => ({ ...pubCat(c), price: c.price || 0, away: !!c.away })) };
+};
+
+// Alle Infos zu einer einzelnen Katze: Besitzer, Fundort, Seltenheit im Vergleich zu allen anderen
+A.catInfo = async (env, u, b) => {
+  const c = await first(env, 'SELECT * FROM cats WHERE id=?', Number(b.cid));
+  if (!c) throw new Err('Katze nicht gefunden.');
+  const alive = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE owner>0')).n;
+  const below = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE owner>0 AND score<?', c.score)).n;
+  const same = await env.DB.batch(SLOTS.map(s => prep(env, `SELECT COUNT(*) n FROM cats WHERE owner>0 AND g${s}=?`, c['g' + s])));
+  const own = c.owner ? await first(env, 'SELECT id,name FROM players WHERE id=?', c.owner) : null;
+  const org = await first(env, 'SELECT id,name FROM players WHERE id=?', c.orig);
+  const m = await first(env, 'SELECT price FROM market WHERE cat=?', c.id);
+  return {
+    cat: { ...pubCat(c), born: c.born, price: m ? m.price : 0 },
+    owner: own, finder: org, alive, below,
+    rank: (await first(env, 'SELECT COUNT(*)+1 r FROM cats WHERE owner>0 AND score>?', c.score)).r,
+    same: Object.fromEntries(SLOTS.map((s, i) => [s, same[i].results[0].n])),
+  };
+};
+
+// ---------- Markt ----------
+A.marketList = async (env, u, b) => {
+  const sorts = { price: 'm.price ASC', score: 'c.score DESC', new: 'm.created DESC' };
+  const order = sorts[b.sort] || sorts.score;
+  const tier = Number.isInteger(b.tier) && b.tier >= 0 && b.tier <= 5 ? b.tier : -1;
+  const list = await rows(env,
+    `SELECT c.*, m.price, m.seller, p.name sname FROM market m JOIN cats c ON c.id=m.cat JOIN players p ON p.id=m.seller
+     WHERE (?1<0 OR c.tier=?1) AND p.blocked=0 ORDER BY ${order} LIMIT 40`, tier);
+  const total = (await first(env, 'SELECT COUNT(*) n FROM market')).n;
+  return { list: list.map(c => ({ ...pubCat(c), price: c.price, seller: { id: c.seller, name: c.sname } })), total };
+};
+
+A.marketSell = async (env, u, b) => {
+  const c = await ownCat(env, u.id, b.cid);
+  const price = Math.floor(Number(b.price));
+  if (!(price >= 10 && price <= 5000000)) throw new Err('Der Preis muss zwischen 10 und 5.000.000 Coins liegen.');
+  await assertFree(env, c);
+  if ((await first(env, 'SELECT COUNT(*) n FROM market WHERE seller=?', u.id)).n >= 12) throw new Err('Du kannst höchstens 12 Katzen gleichzeitig anbieten.');
+  await settle(env, u.id);
+  await env.DB.batch([prep(env, 'UPDATE cats SET team=0 WHERE id=?', c.id), prep(env, 'INSERT INTO market(cat,seller,price,created) VALUES(?,?,?,?)', c.id, u.id, price, Date.now())]);
+  return { msg: `${label(c)} steht jetzt für ${price} 🪙 auf dem Markt.` };
+};
+
+A.marketCancel = async (env, u, b) => {
+  if (!(await exec(env, 'DELETE FROM market WHERE cat=? AND seller=?', Number(b.cid), u.id))) throw new Err('Diese Katze steht nicht auf dem Markt.');
+  return { msg: 'Vom Markt genommen.' };
+};
+
+async function moveCat(env, catId, from, to) {
+  // Eigentümerwechsel; verlässt das Team, damit Einnahmen sauber bleiben
+  return exec(env, 'UPDATE cats SET owner=?, team=0 WHERE id=? AND owner=?', to, catId, from);
+}
+
+A.marketBuy = async (env, u, b) => {
+  const m = await first(env, 'SELECT * FROM market WHERE cat=?', Number(b.cid));
+  if (!m) throw new Err('Diese Katze wurde gerade verkauft oder zurückgezogen.');
+  if (m.seller === u.id) throw new Err('Das ist deine eigene Katze.');
+  const c = await first(env, 'SELECT * FROM cats WHERE id=?', m.cat);
+  if (!(await exec(env, 'DELETE FROM market WHERE cat=? AND price=?', m.cat, m.price))) throw new Err('Diese Katze wurde gerade verkauft oder zurückgezogen.');   // Katze reservieren
+  if (!(await exec(env, 'UPDATE players SET coins=coins-? WHERE id=? AND coins>=?', m.price, u.id, m.price))) {
+    await exec(env, 'INSERT OR IGNORE INTO market(cat,seller,price,created) VALUES(?,?,?,?)', m.cat, m.seller, m.price, m.created);
+    throw new Err('Nicht genug Coins.');
+  }
+  await settle(env, m.seller);
+  if (!(await moveCat(env, c.id, m.seller, u.id))) {
+    await give(env, u.id, { coins: m.price });
+    throw new Err('Der Verkäufer besitzt diese Katze nicht mehr.');
+  }
+  const net = Math.floor(m.price * (1 - MARKET_FEE));
+  await give(env, m.seller, { coins: net });
+  await refreshPower(env, u.id); await refreshPower(env, m.seller);
+  await bumpStat(env, u.id, 'bought'); await bumpStat(env, m.seller, 'sold');
+  await notifyUser(env, m.seller, `💰 <b>${esc(label(c))}</b> wurde für <b>${m.price} 🪙</b> verkauft! Du erhältst ${net} 🪙 (nach ${Math.round(MARKET_FEE * 100)} % Marktgebühr).`);
+  return { msg: `Gekauft: ${label(c)}!` };
+};
+
+// ---------- Tauschangebote ----------
+const tradeCats = async (env, t) => {
+  const give = await first(env, 'SELECT * FROM cats WHERE id=?', t.give);
+  const want = t.want ? await first(env, 'SELECT * FROM cats WHERE id=?', t.want) : null;
+  return { give: give && pubCat(give), want: want && pubCat(want) };
+};
+
+A.tradeOffer = async (env, u, b) => {
+  const to = Number(b.to), coins = Math.max(0, Math.floor(Number(b.coins) || 0));
+  if (!to || to === u.id) throw new Err('Wähle einen anderen Spieler.');
+  const rcp = await first(env, 'SELECT id,name,blocked FROM players WHERE id=?', to);
+  if (!rcp || rcp.blocked) throw new Err('Spieler nicht gefunden.');
+  const give = await ownCat(env, u.id, b.give);
+  await assertFree(env, give);
+  let want = null;
+  if (b.want) {
+    want = await first(env, 'SELECT * FROM cats WHERE id=? AND owner=?', Number(b.want), to);
+    if (!want) throw new Err('Der andere Spieler besitzt diese Katze nicht (mehr).');
+  }
+  if (!want) throw new Err('Wähle die Katze, die du haben möchtest.');
+  if (coins > 5000000) throw new Err('Zu viele Coins.');
+  const open = (await first(env, "SELECT COUNT(*) n FROM trades WHERE from_id=? AND status='open'", u.id)).n;
+  if (open >= 8) throw new Err('Du hast schon 8 offene Angebote. Ziehe eines zurück.');
+  if (await first(env, "SELECT 1 x FROM trades WHERE from_id=? AND to_id=? AND give=? AND status='open'", u.id, to, give.id)) throw new Err('Dieses Angebot gibt es schon.');
+  await exec(env, 'INSERT INTO trades(from_id,to_id,give,want,coins,created) VALUES(?,?,?,?,?,?)', u.id, to, give.id, want ? want.id : null, coins, Date.now());
+  const me = await first(env, 'SELECT name FROM players WHERE id=?', u.id);
+  await notifyUser(env, to, `🔄 <b>${esc(me.name)}</b> bietet dir einen Tausch an:\n${esc(label(give))} (Wert ${give.score})${want ? `\ngegen deine ${esc(label(want))} (Wert ${want.score})` : ''}${coins ? `\n${want ? '+' : 'für'} ${coins} 🪙` : ''}\n\nÖffne das Spiel → Handel → Angebote.`);
+  return { msg: `Angebot an ${rcp.name} gesendet.` };
+};
+
+A.tradeList = async (env, u) => {
+  const list = await rows(env,
+    `SELECT t.*, pf.name fname, pt.name tname FROM trades t JOIN players pf ON pf.id=t.from_id JOIN players pt ON pt.id=t.to_id
+     WHERE t.status='open' AND (t.to_id=?1 OR t.from_id=?1) ORDER BY t.id DESC LIMIT 40`, u.id);
+  const out = [];
+  for (const t of list) out.push({ id: t.id, mine: t.from_id === u.id, from: { id: t.from_id, name: t.fname }, to: { id: t.to_id, name: t.tname }, coins: t.coins, ...(await tradeCats(env, t)) });
+  return { list: out };
+};
+
+A.tradeAccept = async (env, u, b) => {
+  const t = await first(env, "SELECT * FROM trades WHERE id=? AND to_id=? AND status='open'", Number(b.id), u.id);
+  if (!t) throw new Err('Dieses Angebot gibt es nicht mehr.');
+  const give = await first(env, 'SELECT * FROM cats WHERE id=? AND owner=?', t.give, t.from_id);
+  const want = t.want ? await first(env, 'SELECT * FROM cats WHERE id=? AND owner=?', t.want, u.id) : null;
+  const fail = async m => { await exec(env, "UPDATE trades SET status='void' WHERE id=?", t.id); throw new Err(m); };
+  if (!give) await fail('Der Absender besitzt die Katze nicht mehr. Das Angebot wurde entfernt.');
+  if (t.want && !want) await fail('Die gewünschte Katze gehört dir nicht mehr. Das Angebot wurde entfernt.');
+  await assertFree(env, give);
+  if (want) await assertFree(env, want);
+  const sender = await first(env, 'SELECT coins FROM players WHERE id=?', t.from_id);
+  if (t.coins && sender.coins < t.coins) throw new Err('Der Absender hat gerade nicht genug Coins.');
+  if (!(await exec(env, "UPDATE trades SET status='done' WHERE id=? AND status='open'", t.id))) throw new Err('Bereits erledigt.');
+  if (t.coins && !(await exec(env, 'UPDATE players SET coins=coins-? WHERE id=? AND coins>=?', t.coins, t.from_id, t.coins))) {
+    await exec(env, "UPDATE trades SET status='open' WHERE id=?", t.id);
+    throw new Err('Der Absender hat gerade nicht genug Coins.');
+  }
+  await settle(env, t.from_id); await settle(env, u.id);
+  await moveCat(env, give.id, t.from_id, u.id);
+  if (want) await moveCat(env, want.id, u.id, t.from_id);
+  if (t.coins) await give_(env, u.id, t.coins);
+  await exec(env, "UPDATE trades SET status='void' WHERE status='open' AND (give IN (?1,?2) OR want IN (?1,?2))", give.id, want ? want.id : -1);
+  await refreshPower(env, u.id); await refreshPower(env, t.from_id);
+  await bumpStat(env, u.id, 'trades'); await bumpStat(env, t.from_id, 'trades');
+  const me = await first(env, 'SELECT name FROM players WHERE id=?', u.id);
+  await notifyUser(env, t.from_id, `✅ <b>${esc(me.name)}</b> hat deinen Tausch angenommen! Du hast jetzt ${want ? `<b>${esc(label(want))}</b>` : `<b>${t.coins} 🪙</b>`}.`);
+  return { msg: `Tausch abgeschlossen: ${label(give)} gehört jetzt dir!` };
+};
+const give_ = (env, pid, coins) => give(env, pid, { coins });
+
+A.tradeDecline = async (env, u, b) => {
+  if (!(await exec(env, "UPDATE trades SET status='declined' WHERE id=? AND to_id=? AND status='open'", Number(b.id), u.id))) throw new Err('Dieses Angebot gibt es nicht mehr.');
+  return { msg: 'Angebot abgelehnt.' };
+};
+A.tradeCancel = async (env, u, b) => {
+  if (!(await exec(env, "UPDATE trades SET status='cancelled' WHERE id=? AND from_id=? AND status='open'", Number(b.id), u.id))) throw new Err('Dieses Angebot gibt es nicht mehr.');
+  return { msg: 'Angebot zurückgezogen.' };
+};
+
+// ---------- Admin ----------
+const needAdmin = (env, u) => { if (u.id !== adminId(env)) throw new Err('Kein Zugriff.', 403); };
+A.adminStats = async (env, u) => {
+  needAdmin(env, u);
+  const now = Date.now();
+  const q = async (sql, ...a) => (await first(env, sql, ...a)).n;
+  return {
+    users: await q('SELECT COUNT(*) n FROM players'),
+    active24: await q('SELECT COUNT(*) n FROM players WHERE seen>?', now - 86400000),
+    active7: await q('SELECT COUNT(*) n FROM players WHERE seen>?', now - 7 * 86400000),
+    new24: await q('SELECT COUNT(*) n FROM players WHERE created>?', now - 86400000),
+    blocked: await q('SELECT COUNT(*) n FROM players WHERE blocked=1'),
+    cats: await q('SELECT COUNT(*) n FROM cats WHERE owner>0'),
+    minted: await q('SELECT COUNT(*) n FROM cats'),
+    coins: await q('SELECT COALESCE(SUM(coins),0) n FROM players'),
+    market: await q('SELECT COUNT(*) n FROM market'),
+    trades: await q("SELECT COUNT(*) n FROM trades WHERE status='done'"),
+    notif: await q('SELECT COUNT(*) n FROM players WHERE notif=1 AND blocked=0'),
+  };
+};
+A.adminUsers = async (env, u, b) => {
+  needAdmin(env, u);
+  const page = Math.max(0, Math.floor(Number(b.page) || 0)), per = 25;
+  const term = String(b.q || '').trim();
+  const like = '%' + term.replace(/[%_]/g, '') + '%';
+  const id = /^\d+$/.test(term) ? Number(term) : -1;
+  const orders = { seen: 'seen DESC', new: 'created DESC', power: 'power DESC', coins: 'coins DESC' };
+  const list = await rows(env,
+    `SELECT id,name,username,xp,power,coins,seen,created,blocked,(SELECT COUNT(*) FROM cats WHERE owner=players.id) cats
+     FROM players WHERE (?1='' OR name LIKE ?2 OR username LIKE ?2 OR id=?3) ORDER BY ${orders[b.sort] || orders.seen} LIMIT ${per} OFFSET ?4`, term, like, id, page * per);
+  const total = (await first(env, `SELECT COUNT(*) n FROM players WHERE (?1='' OR name LIKE ?2 OR username LIKE ?2 OR id=?3)`, term, like, id)).n;
+  return { list: list.map(r => ({ id: r.id, name: r.name, username: r.username, level: levelOf(r.xp), power: r.power, coins: r.coins, seen: r.seen, created: r.created, blocked: !!r.blocked, cats: r.cats })), total, page, per };
+};
+A.adminBlock = async (env, u, b) => {
+  needAdmin(env, u);
+  const id = Number(b.id);
+  if (id === adminId(env)) throw new Err('Du kannst dich nicht selbst sperren.');
+  if (!(await exec(env, 'UPDATE players SET blocked=? WHERE id=?', b.on ? 1 : 0, id))) throw new Err('Spieler nicht gefunden.');
+  if (b.on) { await exec(env, "DELETE FROM market WHERE seller=?", id); await exec(env, "UPDATE trades SET status='void' WHERE status='open' AND (from_id=? OR to_id=?)", id, id); }
+  return { msg: b.on ? 'Spieler gesperrt.' : 'Sperre aufgehoben.' };
+};
+A.adminMsg = async (env, u, b) => {
+  needAdmin(env, u);
+  const text = String(b.text || '').trim().slice(0, 3500);
+  if (!text) throw new Err('Bitte eine Nachricht eingeben.');
+  const r = await tg(env, 'sendMessage', { chat_id: Number(b.id), text, reply_markup: playKb(env.APP_URL || '') });
+  if (!r.ok) throw new Err('Konnte nicht zugestellt werden: ' + (r.description || 'unbekannter Fehler'));
+  return { msg: 'Nachricht gesendet ✓' };
+};
+A.adminBroadcastStart = async (env, u, b) => {
+  needAdmin(env, u);
+  const text = String(b.text || '').trim().slice(0, 3500);
+  if (text.length < 3) throw new Err('Die Nachricht ist zu kurz.');
+  const total = (await first(env, 'SELECT COUNT(*) n FROM players WHERE blocked=0')).n;
+  const r = await prep(env, 'INSERT INTO bc(text,created,total) VALUES(?,?,?)', text, Date.now(), total).run();
+  return { id: r.meta.last_row_id, total };
+};
+A.adminBroadcastStep = async (env, u, b) => {
+  needAdmin(env, u);
+  const bc = await first(env, 'SELECT * FROM bc WHERE id=?', Number(b.id));
+  if (!bc) throw new Err('Rundnachricht nicht gefunden.');
+  if (bc.done) return { ...bc };
+  const batch = await rows(env, 'SELECT id FROM players WHERE blocked=0 AND id>? ORDER BY id LIMIT 20', bc.cursor);
+  let sent = 0, failed = 0, cursor = bc.cursor;
+  for (const r of batch) {
+    const res = await tg(env, 'sendMessage', { chat_id: r.id, text: bc.text, reply_markup: playKb(env.APP_URL || '') });
+    if (res.ok) sent++; else { failed++; if (res.error_code === 403) await exec(env, 'UPDATE players SET notif=0 WHERE id=?', r.id); }
+    cursor = r.id;
+  }
+  const done = batch.length < 20 ? 1 : 0;
+  await exec(env, 'UPDATE bc SET cursor=?, sent=sent+?, failed=failed+?, done=? WHERE id=?', cursor, sent, failed, done, bc.id);
+  return { ...(await first(env, 'SELECT * FROM bc WHERE id=?', bc.id)) };
+};
+A.adminBroadcastList = async (env, u) => {
+  needAdmin(env, u);
+  return { list: await rows(env, 'SELECT id,text,created,total,sent,failed,done FROM bc ORDER BY id DESC LIMIT 5') };
 };
 
 async function api(req, env, url) {
   await ensure(env);
   const u = await authUser(req, env);
   const act = url.pathname.slice(5);
-  const map = { expStart: 'expStart', 'exp/start': 'expStart', 'exp/claim': 'expClaim', 'quest/claim': 'questClaim', 'mg/start': 'mgStart', 'mg/finish': 'mgFinish', buykey: 'buykey' };
-  const fn = A[map[act] || act];
-  if (!fn || act === 'ensure') throw new Err('Unbekannter Endpunkt.', 404);
+  const name = act.replace(/\/(\w)/g, (_, c) => c.toUpperCase());
+  const fn = Object.prototype.hasOwnProperty.call(A, name) ? A[name] : null;
+  if (!fn) throw new Err('Unbekannter Endpunkt.', 404);
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
   if (act !== 'me') await ensurePlayer(env, u);
   const out = await fn(env, u, body);
   if (act === 'me') return out;
+  // Lesende Abfragen liefern keinen kompletten Spielstand, damit sie schnell bleiben
+  if (/^(top|player|catInfo|market\/list|trade\/list|admin\/)/.test(act)) return out;
   return { ...out, state: await fullState(env, u.id) };
 }
 
@@ -452,6 +752,14 @@ async function api(req, env, url) {
 const tg = (env, method, body) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 }).then(r => r.json()).catch(e => ({ ok: false, description: String(e) }));
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const playKb = (url, extra = []) => ({ inline_keyboard: [[{ text: '🐱 Cat World spielen', web_app: { url } }], ...extra] });
+async function notifyUser(env, pid, html) {
+  if (!env.BOT_TOKEN) return;
+  const p = await first(env, 'SELECT notif,blocked FROM players WHERE id=?', pid);
+  if (!p || p.blocked) return;
+  try { await tg(env, 'sendMessage', { chat_id: pid, text: html, parse_mode: 'HTML', reply_markup: playKb(env.APP_URL || '') }); } catch { /* egal */ }
+}
 
 async function botName(env) {
   const m = await first(env, "SELECT v FROM meta WHERE k='bot'");
@@ -460,8 +768,6 @@ async function botName(env) {
   if (r.ok) { await exec(env, "INSERT OR REPLACE INTO meta(k,v) VALUES('bot',?)", r.result.username); return r.result.username; }
   return null;
 }
-const playKb = (url, extra = []) => ({ inline_keyboard: [[{ text: '🐱 Cat World spielen', web_app: { url } }], ...extra] });
-const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 async function handleUpdate(env, upd, origin) {
   await ensure(env);
@@ -475,6 +781,8 @@ async function handleUpdate(env, upd, origin) {
   const m = upd.message;
   if (!m || !m.text || !m.from) return;
   const chat = m.chat.id;
+  const blocked = await first(env, 'SELECT blocked FROM players WHERE id=?', m.from.id);
+  if (blocked && blocked.blocked && m.from.id !== adminId(env)) { await tg(env, 'sendMessage', { chat_id: chat, text: 'Dein Konto wurde gesperrt.' }); return; }
   const text = m.text.trim();
   const cmd = text.split(/[\s@]/)[0].toLowerCase();
   const arg = text.split(/\s+/)[1] || '';
@@ -484,7 +792,7 @@ async function handleUpdate(env, upd, origin) {
     const p = await ensurePlayer(env, m.from, ref);
     const share = bot ? `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${bot}?start=ref_${m.from.id}`)}&text=${encodeURIComponent('Komm in meine Cat World! 🐱 Wir bekommen beide einen Bonus.')}` : null;
     const welcome = p._new
-      ? `🐱 <b>Willkommen in Cat World, ${esc(m.from.first_name || 'Katzenfreund')}!</b>\n\nSammle über <b>48 Katzen</b>, öffne Truhen, schicke deine Fellnasen auf Expeditionen und baue das schönste Katzenzimmer.\n\n🎁 Dein Startpaket wartet schon: Coins, Schlüssel und deine erste Katze „Schneeflöckchen“.${ref ? '\n🤝 Einladungs-Bonus: +1 Saphir-Schlüssel und 300 Coins extra!' : ''}`
+      ? `🐱 <b>Willkommen in Cat World, ${esc(m.from.first_name || 'Katzenfreund')}!</b>\n\nJede Katze hier ist <b>einzigartig</b>: ihre Gene gibt es nur ein einziges Mal auf der Welt. Sammle, pflege und tausche sie mit anderen Spielern!\n\n🎁 Dein Startpaket wartet schon: Coins, Schlüssel und deine erste Katze.${ref ? '\n🤝 Einladungs-Bonus: +1 Saphir-Schlüssel und 300 Coins extra!' : ''}`
       : `😺 <b>Schön, dass du wieder da bist, ${esc(m.from.first_name || '')}!</b>\nDeine Katzen haben fleißig Coins gesammelt.`;
     await tg(env, 'sendMessage', { chat_id: chat, text: welcome, parse_mode: 'HTML', reply_markup: playKb(url, share ? [[{ text: '🤝 Freunde einladen', url: share }]] : []) });
   } else if (cmd === '/play' || cmd === '/spielen') {
@@ -492,18 +800,18 @@ async function handleUpdate(env, upd, origin) {
     await tg(env, 'sendMessage', { chat_id: chat, text: 'Los geht’s! 🐾', reply_markup: playKb(url) });
   } else if (cmd === '/profil' || cmd === '/profile') {
     const p = await ensurePlayer(env, m.from);
-    const n = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE pid=?', p.id)).n;
-    const rank = (await first(env, 'SELECT COUNT(*)+1 r FROM players WHERE power>?', p.power)).r;
+    const n = (await first(env, 'SELECT COUNT(*) n FROM cats WHERE owner=?', p.id)).n;
+    const rank = (await first(env, 'SELECT COUNT(*)+1 r FROM players WHERE power>? AND blocked=0', p.power)).r;
     await tg(env, 'sendMessage', {
       chat_id: chat, parse_mode: 'HTML', reply_markup: playKb(url),
-      text: `👤 <b>${esc(p.name)}</b> · Level ${levelOf(p.xp)}\n\n🐱 Katzen: <b>${n}/${CATS.length}</b>\n🪙 Coins: <b>${p.coins}</b>   ✨ Splitter: <b>${p.shards}</b>\n🔥 Login-Serie: <b>${p.streak}</b> Tage\n🏆 Rang: <b>#${rank}</b> (Stärke ${p.power})`,
+      text: `👤 <b>${esc(p.name)}</b> · Level ${levelOf(p.xp)}\n\n🐱 Katzen: <b>${n}</b>\n🪙 Coins: <b>${p.coins}</b>   ✨ Splitter: <b>${p.shards}</b>\n🔥 Login-Serie: <b>${p.streak}</b> Tage\n🏆 Rang: <b>#${rank}</b> (Sammlerstärke ${p.power})`,
     });
   } else if (cmd === '/top') {
-    const list = await rows(env, 'SELECT name,power FROM players ORDER BY power DESC LIMIT 10');
+    const list = await rows(env, 'SELECT name,power FROM players WHERE blocked=0 ORDER BY power DESC LIMIT 10');
     const medals = ['🥇', '🥈', '🥉'];
     await tg(env, 'sendMessage', { chat_id: chat, parse_mode: 'HTML', reply_markup: playKb(url), text: '🏆 <b>Top 10 Sammler</b>\n\n' + list.map((r, i) => `${medals[i] || `${i + 1}.`} ${esc(r.name)} – ${r.power}`).join('\n') });
   } else if (cmd === '/hilfe' || cmd === '/help') {
-    await tg(env, 'sendMessage', { chat_id: chat, parse_mode: 'HTML', reply_markup: playKb(url), text: '🐾 <b>So funktioniert Cat World</b>\n\n• Katzen im <b>Team</b> verdienen Coins – auch wenn du schläfst (max. 8 Std.).\n• Füttere und spiele mit ihnen, sonst sinkt die Laune und damit der Verdienst.\n• Öffne <b>Truhen</b> für neue Katzen; Doppelte geben ✨ Splitter zum Verbessern.\n• Schicke Katzen auf <b>Expeditionen</b>, löse Tagesaufgaben und drehe täglich das Glücksrad.\n\n/play · /profil · /top' });
+    await tg(env, 'sendMessage', { chat_id: chat, parse_mode: 'HTML', reply_markup: playKb(url), text: '🐾 <b>So funktioniert Cat World</b>\n\n• Jede Katze ist <b>einzigartig</b> und hat einen Katzenwert. Je seltener ihre Gene, desto wertvoller.\n• Katzen im <b>Team</b> verdienen Coins – auch wenn du schläfst (max. 8 Std.).\n• Füttere und spiele mit ihnen, sonst sinkt die Laune.\n• Öffne <b>Truhen</b> für neue Katzen, <b>handle</b> mit anderen Spielern, schicke Katzen auf <b>Expeditionen</b>.\n\nIm Spiel erklärt dir das ❓ im Profil alles genau.\n\n/play · /profil · /top' });
   } else {
     await tg(env, 'sendMessage', { chat_id: chat, text: 'Tippe auf den Knopf, um zu spielen 🐱', reply_markup: playKb(url) });
   }
@@ -522,8 +830,8 @@ async function setup(env, origin) {
     { command: 'top', description: '🏆 Bestenliste' }, { command: 'hilfe', description: '❓ Spielanleitung' },
   ] });
   out.menu = await tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: '🐱 Spielen', web_app: { url } } });
-  out.desc = await tg(env, 'setMyDescription', { description: 'Sammle 48 süße Katzen, öffne Truhen, schicke sie auf Expeditionen und baue dein Katzenzimmer! 🐱' });
-  out.short = await tg(env, 'setMyShortDescription', { short_description: 'Katzen sammeln, Truhen öffnen, Abenteuer erleben 🐾' });
+  out.desc = await tg(env, 'setMyDescription', { description: 'Sammle einzigartige Katzen, öffne Truhen, tausche mit Freunden und baue dein Katzenzimmer! 🐱' });
+  out.short = await tg(env, 'setMyShortDescription', { short_description: 'Einzigartige Katzen sammeln und tauschen 🐾' });
   out.ok = !!(out.me.ok && out.webhook.ok && out.menu.ok);
   return out;
 }
@@ -533,7 +841,7 @@ async function notifyIdle(env) {
   await ensure(env);
   const now = Date.now();
   const list = await rows(env,
-    `SELECT id,name FROM players WHERE notif=1 AND seen<? AND last_notif<? ORDER BY seen DESC LIMIT 40`,
+    `SELECT id,name FROM players WHERE notif=1 AND blocked=0 AND seen<? AND last_notif<? ORDER BY seen DESC LIMIT 40`,
     now - 20 * 3600000, now - 3 * 86400000);
   let sent = 0;
   for (const p of list) {
@@ -552,6 +860,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const origin = env.APP_URL || url.origin;
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       if (url.pathname.startsWith('/api/')) return J(await api(req, env, url));
       if (url.pathname === '/tg' && req.method === 'POST') {
@@ -569,7 +878,8 @@ export default {
       if (url.pathname === '/health') {
         await ensure(env);
         const players = (await first(env, 'SELECT COUNT(*) n FROM players')).n;
-        const out = { ok: true, db: true, players, botToken: !!env.BOT_TOKEN, cats: CATS.length };
+        const cats = (await first(env, 'SELECT COUNT(*) n FROM cats')).n;
+        const out = { ok: true, db: true, players, cats, botToken: !!env.BOT_TOKEN, schema: SCHEMA_VERSION };
         if (env.BOT_TOKEN) { const w = await tg(env, 'getWebhookInfo', {}); out.webhook = w.result ? { url: w.result.url, pending: w.result.pending_update_count, lastError: w.result.last_error_message || null } : w; }
         return J(out);
       }

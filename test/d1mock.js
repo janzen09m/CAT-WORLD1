@@ -6,8 +6,8 @@ export function makeD1() {
     bind: (...a) => mk(sql, a),
     first: async () => db.query(sql).get(...args) ?? null,
     all: async () => ({ results: db.query(sql).all(...args) }),
-    run: async () => { const r = db.query(sql).run(...args); return { meta: { changes: r.changes } }; },
-    _run: () => db.query(sql).run(...args),
+    run: async () => { const r = db.query(sql).run(...args); return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } }; },
+    _run: () => /^\s*SELECT/i.test(sql) ? { results: db.query(sql).all(...args) } : db.query(sql).run(...args),
   });
   return {
     prepare: sql => mk(sql),
