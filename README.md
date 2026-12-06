@@ -5,12 +5,15 @@ Telegram-Mini-App + Bot, komplett auf **Cloudflare Workers + D1**. Ein einziger 
 **Live:** https://catworld.janzen09m.workers.dev
 
 ## Spielprinzip
-- 48 Katzen in 6 Seltenheiten (Gewöhnlich → Mythisch), als SVG gezeichnet, mit Mimik, Accessoires und Auren.
-- Teamkatzen verdienen Coins (auch offline, max. 8 Std. Speicher); satte, glückliche Katzen verdienen mehr.
+- **Jede Katze ist einzigartig.** Sie besteht aus 7 Genen (Fell, Muster, Musterfarbe, Augen, Accessoire, Aura, Wangen). Jede Kombination gibt es nur einmal. Aus den Genen ergibt sich der Katzenwert und daraus die Seltenheit (Gewöhnlich → Mythisch). Dokument dazu: `tools/rarity.js` erzeugt „Was macht eine krasse Katze aus?“.
+- Teamkatzen verdienen Coins (auch offline, max. 8 Std. Speicher); satte, glückliche Katzen verdienen mehr. Verdiente Coins gehen nie verloren, auch nicht beim Team-Wechsel.
 - Pflege: Füttern (15 Coins), Spielen (15 Min. Abklingzeit).
-- 4 Truhen mit Glücksgarantie (Episch+ nach 10, Legendär+ nach 30). Doppelte Katzen → Sternensplitter → Level-Ups (bis Lv 10).
-- Expeditionen (1/4/8 Std.), Tagesbonus (7-Tage-Serie), Glücksrad, Tagesaufgaben, Minispiele (Fischfang, Memory), Bestenliste, Einladungen (`/start ref_ID`), tägliche Erinnerung per Cron.
-- Alle Spielregeln laufen serverseitig (initData-Prüfung per HMAC, atomare SQL-Updates gegen Doppelausgaben).
+- 4 Truhen mit Glücksgarantie (Episch+ nach 10, Legendär+ nach 30), Level-Ups mit Sternensplittern (bis Lv 10).
+- **Handel:** Markt (5 % Gebühr), 1:1-Tausch mit Coin-Ausgleich, Sammler-Profile, Weltrang jeder Katze.
+- Expeditionen, Tagesbonus, Glücksrad, Tagesaufgaben, Minispiele, Bestenliste, Einladungen (`/start ref_ID`), Erinnerung per Cron.
+- Im Profil erklärt das ❓ das ganze Spiel.
+- **Admin** (Telegram-ID `8979248747`, per `ADMIN_ID` änderbar): Statistiken, Spielerliste mit Suche, Sperren, Einzelnachricht, Rundnachricht an alle.
+- Alle Regeln laufen serverseitig (initData-Prüfung per HMAC, atomare SQL-Updates).
 
 ## Einrichtung
 1. Bot bei [@BotFather](https://t.me/BotFather) anlegen (`/newbot`) und Token kopieren.
@@ -31,6 +34,8 @@ bun run deploy      # bauen + wrangler deploy
 ## Struktur
 - `src/shared.js` Spieldaten & Formeln (Client + Server)
 - `src/cat.js` SVG-Katzen & Truhen
-- `src/worker.js` API, Bot, Cron
+- `src/worker.js` API, Bot, Cron, Admin
+- `tools/sim.js` Truhen-Simulation, `tools/rarity.js` Seltenheits-Dokument
+- `vercel.json` leitet alte Vercel-Adresse auf den Worker um
 - `src/client.js`, `src/style.css` Mini-App
 - `build.js` bündelt alles nach `dist/`

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": "public",
+  "redirects": [
+    { "source": "/(.*)", "destination": "https://catworld.janzen09m.workers.dev/$1", "permanent": false }
+  ]
+}
