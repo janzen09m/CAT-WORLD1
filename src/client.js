@@ -266,6 +266,7 @@ function renderModal() {
   else if (m.t === 'tradeNew') h = tradeNewModal(m);
   else if (m.t === 'admin') h = adminModal();
   else if (m.t === 'admsg') h = `<h2 style="margin-top:0">✉️ Nachricht an ${esc(m.name)}</h2><textarea id="amt" rows="5" maxlength="3500" placeholder="Deine Nachricht …" class="ta"></textarea><button class="btn full" style="margin-top:10px" data-a="admsgsend" data-id="${m.id}">Senden</button>`;
+  else if (m.t === 'adgift') h = `<h2 style="margin-top:0">🎁 Coins an ${esc(m.name)}</h2><input id="agn" type="number" min="1" max="10000000" inputmode="numeric" class="inp" placeholder="Anzahl Coins" style="width:100%"><textarea id="agt" rows="2" maxlength="500" placeholder="Optionale Nachricht …" class="ta" style="margin-top:8px"></textarea><button class="btn full" style="margin-top:10px" data-a="adgiftsend" data-id="${m.id}">Coins senden</button>`;
   else if (m.t === 'wheel') h = wheelModal();
   else if (m.t === 'reward') h = `<div class="c" style="padding:10px 0"><div style="font-size:54px">${m.icon || '🎉'}</div><h2 style="justify-content:center">${m.title}</h2><div style="font-size:20px;font-weight:900;margin:6px 0 16px">${m.text}</div><button class="btn full" data-a="close">Super!</button></div>`;
   else if (m.t === 'intro') h = `<div class="c"><div class="hero" style="height:150px;--rc:#FF6FB5">${catSVG(catView(rollGenes(2.5), 3))}</div><h2 style="justify-content:center">Willkommen in Cat World! 🐾</h2>
@@ -400,7 +401,7 @@ function adminModal() {
   const st = s ? `<div class="stats4">${stat(s.users, 'Spieler gesamt')}${stat(s.active24, 'aktiv (24 Std.)')}${stat(s.active7, 'aktiv (7 Tage)')}${stat(s.new24, 'neu (24 Std.)')}${stat(s.cats, 'Katzen')}${stat(s.coins, 'Coins im Umlauf')}${stat(s.market, 'Markt-Angebote')}${stat(s.trades, 'Tausche')}${stat(s.blocked, 'gesperrt')}${stat(s.notif, 'mit Bot-Nachricht')}</div>` : '<p class="mu c load">Lade …</p>';
   const pages = u ? Math.max(1, Math.ceil(u.total / u.per)) : 1;
   const list = u ? u.list.map(r => `<div class="urow ${r.blocked ? 'bl' : ''}"><div class="ui"><b>${esc(r.name)}</b>${r.username ? ` <small class="mu">@${esc(r.username)}</small>` : ''}${r.blocked ? ' <span class="tag" style="color:var(--bad)">gesperrt</span>' : ''}<br><small class="mu">ID ${r.id} · Lv ${r.level} · ${r.cats} Katzen · ${fmt(r.power)} Stärke · ${fmt(r.coins)} 🪙<br>zuletzt ${ago(r.seen)} · seit ${dt(r.created)}</small></div>
-    <div class="ua"><button class="btn sm sec" data-a="admsgopen" data-id="${r.id}" data-name="${esc(r.name)}">✉️</button><button class="btn sm sec ${r.blocked ? '' : 'danger'}" data-a="adblock" data-id="${r.id}" data-on="${r.blocked ? 0 : 1}">${r.blocked ? '✔ Freigeben' : '⛔ Sperren'}</button></div></div>`).join('') : '<p class="mu c load">Lade Spieler …</p>';
+    <div class="ua"><button class="btn sm sec" data-a="adgiftopen" data-id="${r.id}" data-name="${esc(r.name)}">🎁</button><button class="btn sm sec" data-a="admsgopen" data-id="${r.id}" data-name="${esc(r.name)}">✉️</button><button class="btn sm sec ${r.blocked ? '' : 'danger'}" data-a="adblock" data-id="${r.id}" data-on="${r.blocked ? 0 : 1}">${r.blocked ? '✔ Freigeben' : '⛔ Sperren'}</button></div></div>`).join('') : '<p class="mu c load">Lade Spieler …</p>';
   const bc = ADM.bc ? `<div class="card" style="margin-top:10px"><b>Rundnachricht läuft</b><div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, ((ADM.bc.sent + ADM.bc.failed) / Math.max(1, ADM.bc.total)) * 100)}%"></i></div><small class="mu">${ADM.bc.sent} zugestellt · ${ADM.bc.failed} fehlgeschlagen · ${ADM.bc.total} insgesamt${ADM.bc.done ? ' · ✅ fertig' : ''}</small></div>` : '';
   return `<h2 style="margin-top:0">🛡️ Admin</h2>${st}
   <h3 class="sub">📣 Nachricht an alle Spieler</h3><textarea id="bct" rows="4" maxlength="3500" class="ta" placeholder="Text für alle Spieler (wird über den Bot gesendet) …"></textarea>
@@ -533,6 +534,8 @@ async function act(a, d, e, el) {
         if (d.on === '1' && !(await ask('Diesen Spieler sperren? Er kann das Spiel nicht mehr nutzen.'))) break;
         busy = true; const r = await api('admin/block', { id: +d.id, on: d.on === '1' }); toast(r.msg, 'ok'); busy = false; await adminUsers(); break;
       }
+      case 'adgiftopen': modal = { t: 'adgift', id: +d.id, name: d.name }; renderModal(); break;
+      case 'adgiftsend': { const r = await api('admin/gift', { id: +d.id, amount: +$('#agn').value, text: $('#agt').value }); toast(r.msg, 'ok'); modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
       case 'admsgopen': modal = { t: 'admsg', id: +d.id, name: d.name }; renderModal(); break;
       case 'admsgsend': { const r = await api('admin/msg', { id: +d.id, text: $('#amt').value }); toast(r.msg, 'ok'); modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
       case 'bcsend': {
