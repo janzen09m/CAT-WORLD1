@@ -1,7 +1,8 @@
 // Prozeduraler SVG-Katzen-Renderer (Chibi-Stil). Gibt einen SVG-String zurück.
 import { RAR } from './shared.js';
 
-let uidN = 0;
+// Stabile IDs: gleiche Katze → gleiche SVG-IDs. So bleibt das DOM beim Neuzeichnen unverändert und Animationen laufen weiter.
+const hid = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const shade = (hex, amt) => {
   const n = parseInt(hex.slice(1), 16);
   const f = v => Math.max(0, Math.min(255, Math.round(v + amt * (amt < 0 ? v : 255 - v))));
@@ -13,7 +14,7 @@ const shade = (hex, amt) => {
 export function catSVG(cat, o = {}) {
   const mood = o.mood || 'happy';
   const aura = o.aura !== false;
-  const u = 'c' + (++uidN);
+  const u = 'c' + hid(JSON.stringify(cat) + mood + aura);
   const fur = cat.f, belly = cat.g || shade(cat.f, 0.55), pc = cat.pc || shade(cat.f, -0.35);
   const dark = shade(cat.f, -0.45), line = '#2B2440';
   const rar = RAR[cat.r].color;
@@ -167,9 +168,10 @@ export function chestSVG(color, open = false) {
   return `<svg viewBox="0 0 160 140" class="chest"><ellipse cx="80" cy="128" rx="58" ry="8" fill="#000" opacity=".25"/>
   <rect x="22" y="62" width="116" height="62" rx="9" fill="${color}" stroke="${lo}" stroke-width="3"/>
   <rect x="22" y="62" width="116" height="16" fill="${lo}" opacity=".25"/>
-  <path d="M22 62Q22 24 80 22Q138 24 138 62Z" fill="${hi}" stroke="${lo}" stroke-width="3" ${open ? 'transform="translate(0 -14) rotate(-6 22 62)"' : ''}/>
+  <ellipse class="cglow" cx="80" cy="60" rx="46" ry="12" fill="#FFF3A8" opacity="${open ? .9 : 0}"/>
+  <g class="lid"><path d="M22 62Q22 24 80 22Q138 24 138 62Z" fill="${hi}" stroke="${lo}" stroke-width="3" ${open ? 'transform="translate(0 -14) rotate(-6 22 62)"' : ''}/></g>
   <rect x="64" y="${open ? 52 : 56}" width="32" height="30" rx="6" fill="#FFD23F" stroke="#B7860B" stroke-width="3"/>
   <circle cx="80" cy="68" r="5" fill="#B7860B"/><rect x="78" y="70" width="4" height="9" rx="2" fill="#B7860B"/>
   <path d="M40 62V124M120 62V124" stroke="${lo}" stroke-width="5" opacity=".5"/>
-  ${open ? '<ellipse cx="80" cy="56" rx="40" ry="10" fill="#FFF3A8" opacity=".9"/>' : ''}</svg>`;
+</svg>`;
 }

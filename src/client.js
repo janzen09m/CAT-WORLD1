@@ -85,21 +85,58 @@ const ago = ms => { const m = Math.floor((Date.now() - ms) / 60000); return m < 
 const cardOf = (c, extra = '', a = 'cat') => `<button class="cc" style="${rc(c.ti)}" data-a="${a}" data-cid="${c.cid}"><div class="art">${catArt(c, { aura: false, mood: c.food != null ? face(c) : 'happy' })}</div>
   ${c.lvl ? `<span class="lvb">Lv ${c.lvl}</span>` : ''}${extra}<div class="n">${catName(c.cid)}</div><div class="r">${tierName(c.ti)} · ${c.s}</div></button>`;
 
+// ---------- DOM-Abgleich ----------
+// Statt bei jeder Änderung alles neu aufzubauen (was Scrollposition, Fokus und laufende Animationen zerstört),
+// werden nur die tatsächlich geänderten Knoten und Attribute angepasst.
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.2,.9,.25,1)';
+const anim = (el, kf, o) => { if (!el || !el.animate || RM) return { finished: Promise.resolve(), cancel() {} }; return el.animate(kf, { easing: EASE, fill: 'both', ...o }); };
+function frag(html) { const t = document.createElement('template'); t.innerHTML = html; return t.content; }
+function patchNode(o, n) {
+  if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { o.replaceWith(n); return; }
+  if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+  const det = o.nodeName === 'DETAILS';
+  for (const a of [...o.attributes]) if (!n.hasAttribute(a.name) && !(det && a.name === 'open')) o.removeAttribute(a.name);
+  for (const a of [...n.attributes]) if (!(det && a.name === 'open') && o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+  patchKids(o, n);
+}
+function patchKids(o, n) {
+  const nk = [...n.childNodes];
+  nk.forEach((k, i) => { const ok = o.childNodes[i]; if (ok) patchNode(ok, k); else o.appendChild(k); });
+  while (o.childNodes.length > nk.length) o.lastChild.remove();
+}
+const morph = (el, html) => patchKids(el, frag(html));
+
 // ---------- Rendering ----------
+const views = { home: viewHome, cats: viewCats, chests: viewChests, trade: viewTrade, adv: viewAdv };
+const shown = {};
 function render() {
   if (!S) return;
-  const sc = $('main') ? $('main').scrollTop : 0;
-  const views = { home: viewHome, cats: viewCats, chests: viewChests, trade: viewTrade, adv: viewAdv };
-  app.innerHTML = header() + `<main>${views[tab]()}</main>` + nav();
-  $('main').scrollTop = sc;
+  morph(app, header() + `<main>${views[tab]()}</main>` + nav());
+  countUp();
   renderModal();
   tick();
 }
+// Coins/Splitter oben zählen weich hoch oder runter statt hart umzuspringen
+function countUp() {
+  document.querySelectorAll('[data-num]').forEach(el => {
+    const k = el.dataset.num, to = S.p[k], from = shown[k];
+    shown[k] = to;
+    if (from == null || from === to) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), d = 600;
+    anim(el.parentElement, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 420 });
+    const step = now => { const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 3); if (shown[k] !== to) return; el.textContent = fmt(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+// Inhalt einer Ansicht weich einblenden (Tabwechsel, Filter)
+function soft(el, y = 8) { anim(el, [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }], { duration: 260 }); }
+const scrollMem = {};
 function header() {
   const lv = S.p.level, a = xpForLevel(lv), b = xpForLevel(lv + 1);
   return `<div class="top"><button class="avatar" data-a="profile">${esc([...S.p.name][0] || '🐱')}<b>${lv}</b></button>
   <div class="who"><div class="nm">${esc(S.p.name)}</div><div class="xp"><i style="width:${Math.min(100, ((S.p.xp - a) / (b - a)) * 100)}%"></i></div></div>
-  <div class="cur"><div class="pill">🪙 ${fmt(S.p.coins)}</div><div class="pill">✨ ${fmt(S.p.shards)}</div></div></div>`;
+  <div class="cur"><div class="pill">🪙 <span data-num="coins">${fmt(shown.coins ?? S.p.coins)}</span></div><div class="pill">✨ <span data-num="shards">${fmt(shown.shards ?? S.p.shards)}</span></div></div></div>`;
 }
 function nav() {
   const t = [['home', '🏠', 'Zimmer'], ['cats', '🐱', 'Katzen'], ['chests', '🎁', 'Truhen'], ['trade', '🤝', 'Handel'], ['adv', '🧭', 'Mehr']];
@@ -185,7 +222,7 @@ async function loadTrade(force) {
     else if (T.sec === 'offers') { T.trades = await api('trade/list', {}); }
     else if (T.sec === 'players' && (force || !top)) { top = await api('top', {}); }
   } catch (e) { return; }
-  if (tab === 'trade') render();
+  if (tab === 'trade') { render(); const g = $('main'); if (g && g.lastElementChild) soft(g.querySelector('.grid') || g.lastElementChild, 6); }
 }
 function viewTrade() {
   const seg = [['market', '🏷️ Markt'], ['offers', `📨 Angebote${S.p.inbox ? ' (' + S.p.inbox + ')' : ''}`], ['players', '🏆 Sammler']]
@@ -251,11 +288,42 @@ function viewGames() {
 
 
 // ---------- Modals ----------
+// Modals: weiches Ein- und Ausblenden (opacity + transform), Inhalt wird beim Aktualisieren nur abgeglichen.
 function renderModal() {
-  const el = $('#modal');
-  if (!modal) { el.innerHTML = ''; return; }
-  const m = modal;
-  const keepScroll = el.querySelector('.sheet') ? el.querySelector('.sheet').scrollTop : 0;
+  const root = $('#modal');
+  const cur = root.querySelector('.ov:not(.out)');
+  if (!modal) { if (cur) closeSheet(cur); return; }
+  const m = modal, key = m.t + ':' + (m.cid ?? m.id ?? '');
+  const inner = (m.t !== 'reward' && m.t !== 'intro' ? '<button class="x" data-a="close" aria-label="Schließen">✕</button>' : '') + modalBody(m);
+  if (!cur) {
+    root.querySelectorAll('.ov.out').forEach(o => o.remove());
+    root.appendChild(frag(`<div class="ov" data-a="ovclose" data-k="${key}"><div class="sheet">${inner}</div></div>`));
+    const ov = root.lastElementChild, sh = ov.firstElementChild;
+    anim(ov, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    anim(sh, [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], { duration: 420 });
+    focusHelp(sh, m);
+    return;
+  }
+  const sh = cur.firstElementChild, h0 = sh.offsetHeight, changed = cur.dataset.k !== key;
+  cur.dataset.k = key;
+  morph(sh, inner);
+  if (changed) { sh.scrollTop = 0; [...sh.children].forEach(k => soft(k, 10)); focusHelp(sh, m); }
+  const h1 = sh.offsetHeight;
+  if (h1 > h0 + 4) anim(sh, [{ transform: `translateY(${h1 - h0}px)` }, { transform: 'translateY(0)' }], { duration: 340 });
+}
+function closeSheet(ov) {
+  ov.classList.add('out');
+  const sh = ov.firstElementChild;
+  anim(sh, [{ transform: 'translateY(0)' }, { transform: 'translateY(100%)' }], { duration: 280, easing: 'cubic-bezier(.4,0,.8,.4)' });
+  anim(ov, [{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in' }).finished.then(() => ov.remove(), () => ov.remove());
+  if (RM) ov.remove();
+}
+function focusHelp(sh, m) {
+  if (m.t !== 'help' || !m.open) return;
+  const d = sh.querySelector('details[open]');
+  if (d) sh.scrollTop = Math.max(0, d.offsetTop - 60);
+}
+function modalBody(m) {
   let h = '';
   if (m.t === 'cat') h = catModal(m);
   else if (m.t === 'exppick') h = expPick();
@@ -266,14 +334,14 @@ function renderModal() {
   else if (m.t === 'tradeNew') h = tradeNewModal(m);
   else if (m.t === 'admin') h = adminModal();
   else if (m.t === 'admsg') h = `<h2 style="margin-top:0">✉️ Nachricht an ${esc(m.name)}</h2><textarea id="amt" rows="5" maxlength="3500" placeholder="Deine Nachricht …" class="ta"></textarea><button class="btn full" style="margin-top:10px" data-a="admsgsend" data-id="${m.id}">Senden</button>`;
+  else if (m.t === 'adgift') h = `<h2 style="margin-top:0">🎁 Coins an ${esc(m.name)}</h2><input id="agn" type="number" min="1" max="10000000" inputmode="numeric" class="inp" placeholder="Anzahl Coins" style="width:100%"><textarea id="agt" rows="2" maxlength="500" placeholder="Optionale Nachricht …" class="ta" style="margin-top:8px"></textarea><button class="btn full" style="margin-top:10px" data-a="adgiftsend" data-id="${m.id}">Coins senden</button>`;
   else if (m.t === 'wheel') h = wheelModal();
   else if (m.t === 'reward') h = `<div class="c" style="padding:10px 0"><div style="font-size:54px">${m.icon || '🎉'}</div><h2 style="justify-content:center">${m.title}</h2><div style="font-size:20px;font-weight:900;margin:6px 0 16px">${m.text}</div><button class="btn full" data-a="close">Super!</button></div>`;
   else if (m.t === 'intro') h = `<div class="c"><div class="hero" style="height:150px;--rc:#FF6FB5">${catSVG(catView(rollGenes(2.5), 3))}</div><h2 style="justify-content:center">Willkommen in Cat World! 🐾</h2>
     <div style="text-align:left;display:grid;gap:10px;margin:12px 0 16px"><div class="opt"><span class="em">✨</span><div class="d"><b>Jede Katze ist einmalig</b><small>Ihre Gene gibt es nur ein einziges Mal. Je seltener die Gene, desto wertvoller.</small></div></div>
     <div class="opt"><span class="em">💰</span><div class="d"><b>Katzen verdienen Coins</b><small>Stelle sie ins Team, auch wenn du weg bist. Sammle regelmäßig ein.</small></div></div>
     <div class="opt"><span class="em">🤝</span><div class="d"><b>Handeln &amp; sammeln</b><small>Verkaufe und tausche Katzen mit anderen Spielern. Hinter dem ❓ im Profil ist alles erklärt.</small></div></div></div><button class="btn full" data-a="close">Los geht’s!</button></div>`;
-  el.innerHTML = `<div class="ov" data-a="ovclose"><div class="sheet">${m.t !== 'reward' && m.t !== 'intro' ? '<button class="x" data-a="close">✕</button>' : ''}${h}</div></div>`;
-  const sh = el.querySelector('.sheet'); if (sh && keepScroll && m.keep) sh.scrollTop = keepScroll;
+  return h;
 }
 
 function geneRows(g, info) {
@@ -349,7 +417,7 @@ function profileModal() {
   <button class="opt" data-a="help" data-s=""><span class="em">❓</span><span class="d"><b>So funktioniert Cat World</b><small>Sammlerstärke, Katzenwert, Gene, Seltenheiten, Handel und mehr</small></span></button>
   <button class="opt" data-a="notif"><span class="em">🔔</span><span class="d"><b>Erinnerungen</b><small>Der Bot meldet sich, wenn deine Katzen dich vermissen</small></span><b>${S.p.notif ? 'AN' : 'AUS'}</b></button>
   ${S.p.admin ? `<button class="opt" data-a="admin"><span class="em">🛡️</span><span class="d"><b>Admin-Bereich</b><small>Spieler verwalten, Nachrichten senden</small></span></button>` : ''}
-  <button class="opt" data-a="tab" data-t="trade" onclick=""><span class="em">🏆</span><span class="d"><b>Bestenliste</b><small>Alle Sammler im Tab „Handel“ → Sammler</small></span></button>`;
+  <button class="opt" data-a="tab" data-t="trade"><span class="em">🏆</span><span class="d"><b>Bestenliste</b><small>Alle Sammler im Tab „Handel“ → Sammler</small></span></button>`;
 }
 
 function helpModal(open) {
@@ -400,7 +468,7 @@ function adminModal() {
   const st = s ? `<div class="stats4">${stat(s.users, 'Spieler gesamt')}${stat(s.active24, 'aktiv (24 Std.)')}${stat(s.active7, 'aktiv (7 Tage)')}${stat(s.new24, 'neu (24 Std.)')}${stat(s.cats, 'Katzen')}${stat(s.coins, 'Coins im Umlauf')}${stat(s.market, 'Markt-Angebote')}${stat(s.trades, 'Tausche')}${stat(s.blocked, 'gesperrt')}${stat(s.notif, 'mit Bot-Nachricht')}</div>` : '<p class="mu c load">Lade …</p>';
   const pages = u ? Math.max(1, Math.ceil(u.total / u.per)) : 1;
   const list = u ? u.list.map(r => `<div class="urow ${r.blocked ? 'bl' : ''}"><div class="ui"><b>${esc(r.name)}</b>${r.username ? ` <small class="mu">@${esc(r.username)}</small>` : ''}${r.blocked ? ' <span class="tag" style="color:var(--bad)">gesperrt</span>' : ''}<br><small class="mu">ID ${r.id} · Lv ${r.level} · ${r.cats} Katzen · ${fmt(r.power)} Stärke · ${fmt(r.coins)} 🪙<br>zuletzt ${ago(r.seen)} · seit ${dt(r.created)}</small></div>
-    <div class="ua"><button class="btn sm sec" data-a="admsgopen" data-id="${r.id}" data-name="${esc(r.name)}">✉️</button><button class="btn sm sec ${r.blocked ? '' : 'danger'}" data-a="adblock" data-id="${r.id}" data-on="${r.blocked ? 0 : 1}">${r.blocked ? '✔ Freigeben' : '⛔ Sperren'}</button></div></div>`).join('') : '<p class="mu c load">Lade Spieler …</p>';
+    <div class="ua"><button class="btn sm sec" data-a="adgiftopen" data-id="${r.id}" data-name="${esc(r.name)}">🎁</button><button class="btn sm sec" data-a="admsgopen" data-id="${r.id}" data-name="${esc(r.name)}">✉️</button><button class="btn sm sec ${r.blocked ? '' : 'danger'}" data-a="adblock" data-id="${r.id}" data-on="${r.blocked ? 0 : 1}">${r.blocked ? '✔ Freigeben' : '⛔ Sperren'}</button></div></div>`).join('') : '<p class="mu c load">Lade Spieler …</p>';
   const bc = ADM.bc ? `<div class="card" style="margin-top:10px"><b>Rundnachricht läuft</b><div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, ((ADM.bc.sent + ADM.bc.failed) / Math.max(1, ADM.bc.total)) * 100)}%"></i></div><small class="mu">${ADM.bc.sent} zugestellt · ${ADM.bc.failed} fehlgeschlagen · ${ADM.bc.total} insgesamt${ADM.bc.done ? ' · ✅ fertig' : ''}</small></div>` : '';
   return `<h2 style="margin-top:0">🛡️ Admin</h2>${st}
   <h3 class="sub">📣 Nachricht an alle Spieler</h3><textarea id="bct" rows="4" maxlength="3500" class="ta" placeholder="Text für alle Spieler (wird über den Bot gesendet) …"></textarea>
@@ -469,10 +537,21 @@ async function act(a, d, e, el) {
   if (busy) return; busy = true;
   try {
     switch (a) {
-      case 'gcat': $('#game').innerHTML = ''; busy = false; render(); await openCat(Number(d.cid)); break;
-      case 'tab': tab = d.t; top = null; render(); hap('soft'); if (tab === 'trade') { T.market = null; busy = false; loadTrade(true); } break;
-      case 'flt': flt = Number(d.f); render(); break;
-      case 'sort': sortBy = d.k; render(); break;
+      case 'gcat': closeGame(); busy = false; render(); await openCat(Number(d.cid)); break;
+      case 'tab': {
+        const mn = $('main'); if (tab === d.t) { if (mn) mn.scrollTo({ top: 0, behavior: 'smooth' }); break; }
+        if (mn) scrollMem[tab] = mn.scrollTop;
+        const dir = Object.keys(views).indexOf(d.t) > Object.keys(views).indexOf(tab) ? 1 : -1;
+        tab = d.t; top = null;
+        if (modal && d.t === 'trade') modal = null;
+        render(); hap('soft');
+        const m2 = $('main'); m2.scrollTop = scrollMem[tab] || 0;
+        anim(m2, [{ opacity: 0, transform: `translateX(${dir * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 280 });
+        if (tab === 'trade') { T.market = null; busy = false; loadTrade(true); }
+        break;
+      }
+      case 'flt': flt = Number(d.f); render(); soft($('.grid') || $('main .card:last-child'), 6); break;
+      case 'sort': sortBy = d.k; render(); soft($('.grid'), 6); break;
       case 'cat': busy = false; await openCat(Number(d.cid)); break;
       case 'close': modal = null; renderModal(); break;
       case 'ovclose': if (e.target.classList.contains('ov') && !['reward', 'intro'].includes(modal && modal.t)) { modal = null; renderModal(); } break;
@@ -486,7 +565,7 @@ async function act(a, d, e, el) {
       case 'msell': { const price = Number($('#sp').value); const r = await api('market/sell', { cid: +d.cid, price }); toast(r.msg, 'ok'); modal.keep = true; render(); break; }
       case 'mcancel': { const r = await api('market/cancel', { cid: +d.cid }); toast(r.msg, 'ok'); modal.keep = true; render(); break; }
       case 'mbuy': { const c = modal.info && modal.info.cat; busy = false; if (!c || !(await ask(`${catName(c.cid)} #${c.cid} für ${fmt(c.price)} 🪙 kaufen?`))) break; busy = true; const r = await api('market/buy', { cid: +d.cid }); hapN('success'); sparks(innerWidth / 2, innerHeight * 0.3, '#ffc83d', 30); modal = null; toast(r.msg, 'ok'); T.market = null; render(); loadTrade(true); break; }
-      case 'tsec': T.sec = d.k; render(); busy = false; loadTrade(true); break;
+      case 'tsec': T.sec = d.k; render(); busy = false; await loadTrade(true); break;
       case 'mtier': T.tier = Number(d.k); T.market = null; render(); busy = false; loadTrade(true); break;
       case 'msort': T.sort = d.k; T.market = null; render(); busy = false; loadTrade(true); break;
       case 'player': busy = false; await openPlayer(Number(d.id)); break;
@@ -514,7 +593,7 @@ async function act(a, d, e, el) {
       case 'qclaim': { const r = await api('quest/claim', { k: d.k }); hapN('success'); toast(r.msg, 'ok'); render(); break; }
       case 'exp-pick': modal = { t: 'exppick' }; renderModal(); break;
       case 'exp-cat': modal = { t: 'expdur', cid: +d.cid }; renderModal(); break;
-      case 'exp-go': { const r = await api('exp/start', { cid: +d.cid, h: +d.h }); modal = null; toast('🧭 ' + r.msg, 'ok'); tab = 'adv'; render(); break; }
+      case 'exp-go': { const r = await api('exp/start', { cid: +d.cid, h: +d.h }); modal = null; toast('🧭 ' + r.msg, 'ok'); if (tab !== 'adv') { tab = 'adv'; render(); $('main').scrollTop = 0; soft($('main')); } else render(); break; }
       case 'exp-claim': { const r = await api('exp/claim', { slot: +d.slot }); hapN('success'); modal = { t: 'reward', icon: '🧭', title: 'Expedition geschafft!', text: rewardText(r.reward) }; render(); break; }
       case 'profile': modal = { t: 'profile' }; renderModal(); break;
       case 'rename': { await api('rename', { name: $('#nm').value }); toast('Gespeichert ✓', 'ok'); render(); break; }
@@ -533,6 +612,8 @@ async function act(a, d, e, el) {
         if (d.on === '1' && !(await ask('Diesen Spieler sperren? Er kann das Spiel nicht mehr nutzen.'))) break;
         busy = true; const r = await api('admin/block', { id: +d.id, on: d.on === '1' }); toast(r.msg, 'ok'); busy = false; await adminUsers(); break;
       }
+      case 'adgiftopen': modal = { t: 'adgift', id: +d.id, name: d.name }; renderModal(); break;
+      case 'adgiftsend': { const r = await api('admin/gift', { id: +d.id, amount: +$('#agn').value, text: $('#agt').value }); toast(r.msg, 'ok'); modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
       case 'admsgopen': modal = { t: 'admsg', id: +d.id, name: d.name }; renderModal(); break;
       case 'admsgsend': { const r = await api('admin/msg', { id: +d.id, text: $('#amt').value }); toast(r.msg, 'ok'); modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
       case 'bcsend': {
@@ -567,30 +648,175 @@ async function spin() {
 }
 
 
+// ---------- Truhen-Öffnung ----------
+// Ablauf: Truhe wackelt immer stärker → Deckel springt auf mit Lichtblitz → Katze als Silhouette →
+// Gene erscheinen nacheinander (Katze und Katzenwert wachsen live) → Kombo-Bonus → finale Seltenheit.
+// Alles läuft über transform/opacity; jedes Element hat von Anfang an seinen festen Platz (keine Layout-Sprünge).
+let CX = null;
+const cxWait = ms => new Promise(res => {
+  if (!CX || CX.skip) return res();
+  const t = setTimeout(res, ms);
+  CX.waits.push(() => { clearTimeout(t); res(); });
+});
+function cxSkip() {
+  if (!CX || CX.skip || CX.done) return;
+  CX.skip = true; CX.root.classList.add('fast');
+  CX.waits.splice(0).forEach(f => f());
+}
+function tween(el, from, to, ms) {
+  if (!el) return;
+  if (!CX || CX.skip || ms <= 0) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), run = CX;
+  const step = now => { if (CX !== run) return; if (run.skip) { el.textContent = fmt(to); return; } const p = Math.min(1, (now - t0) / ms), k = 1 - Math.pow(1 - p, 3); el.textContent = fmt(from + (to - from) * k); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const bump = (el, s = 1.14, ms = 320) => { if (!CX || !CX.skip) anim(el, [{ transform: 'scale(1)' }, { transform: `scale(${s})` }, { transform: 'scale(1)' }], { duration: ms, fill: 'none' }); };
+const GSLOTS = SLOTS.map(s => ({ s, label: GENES[s].label }));
+const geneInfo = (g, s) => { const e = GENES[s].list[g[s]]; return { name: e.name, tier: e.tier, z: !!e.z, pts: e.z ? 0 : TIER_PTS[e.tier] }; };
+const partialView = (g, upto) => { const p = {}; SLOTS.forEach((s, i) => (p[s] = i <= upto ? g[s] : 0)); if (upto < SLOTS.indexOf('m') && GENES.p.list[p.p].k !== 'solid') p.m = 0; return catView(p, tierOfScore(scoreOf(p))); };
+
 async function openChest(id, pay, n) {
   let r;
   busy = true;
   try { r = await api('chest', { id, pay, n }); } catch (e) { busy = false; return; }
-  const ch = CHESTS[id], g = $('#game');
-  g.innerHTML = `<div class="open-ov" style="--cc:${ch.color}"><div class="shake">${chestSVG(ch.color)}</div><h2 style="margin-top:20px">Truhe wird geöffnet …</h2></div>`;
-  for (let i = 0; i < 6; i++) { await sleep(230); hap(i > 3 ? 'heavy' : 'medium'); }
-  const best = r.res.reduce((m, x) => Math.max(m, x.ti), 0);
-  const ov = g.firstElementChild;
-  const card = (x, i) => `<button class="cc" style="${rc(x.ti)};animation-delay:${i * 0.15}s" data-a="gcat" data-cid="${x.cid}"><div class="art">${catArt(x, { aura: false })}</div><div class="n">${catName(x.cid)}</div><div class="r">${tierName(x.ti)} · ${x.s}</div></button>`;
-  if (n === 1) {
-    const x = r.res[0];
-    ov.innerHTML = `<div style="${rc(x.ti)}" class="reveal"><div class="rv-cat">${catArt(x)}</div><div class="rchip" style="${rc(x.ti)}">${tierName(x.ti)}</div><h2 style="justify-content:center;font-size:26px;margin:8px 0 2px">${catName(x.cid)} <small class="mu">#${x.cid}</small></h2>
-    <p class="mu">Katzenwert <b style="color:var(--gold)">${x.s}</b> · ${fmt(catRate(x.s, 1))} 🪙/Std.<br>🆕 Einmalig auf der Welt – nur du hast sie!</p></div><div class="row" style="max-width:340px;margin-top:20px"><button class="btn sec" data-a="gcat" data-cid="${x.cid}">🧬 Gene ansehen</button><button class="btn" data-a="gclose">Weiter</button></div>`;
-  } else {
-    ov.innerHTML = `<h2 style="justify-content:center">${best >= 3 ? '🌟 Wow!' : 'Deine Beute'}</h2><div class="multi">${r.res.map(card).join('')}</div><button class="btn full" style="max-width:320px;margin-top:20px" data-a="gclose">Weiter</button>`;
+  busy = false;
+  const ch = CHESTS[id], res = r.res, best = res.reduce((m, x) => Math.max(m, x.ti), 0);
+  const ov = openGame(`<div class="open-ov cx" style="--cc:${ch.color};--rc:${tc(best)}">
+    <div class="cx-bg"></div>
+    <button class="cx-skip" data-a="cskip">Überspringen ⏭</button>
+    <div class="cx-stage">
+      <div class="cx-chest"><div class="cx-ray"></div><div class="cx-shk">${chestSVG(ch.color)}</div><div class="cx-flash"></div><div class="cx-hint">${ch.name} wird geöffnet …</div></div>
+      <div class="cx-show">${n === 1 ? cxSingle(res[0]) : cxMulti(res)}</div>
+    </div></div>`);
+  CX = { skip: RM, done: false, waits: [], root: ov };
+  if (RM) ov.classList.add('fast');
+  const run = CX;
+  // 1) Truhe wackelt mit steigender Intensität
+  const box = ov.querySelector('.cx-chest'), shk = ov.querySelector('.cx-shk');
+  for (const [cls, ms, h] of [['w1', 520, 'soft'], ['w2', 460, 'medium'], ['w3', 420, 'heavy']]) {
+    if (run.skip) break;
+    shk.className = 'cx-shk ' + cls; hap(h);
+    await cxWait(ms);
   }
-  if (best >= 3) { hapN('success'); for (let i = 0; i < 4; i++) setTimeout(() => sparks(innerWidth / 2, innerHeight * 0.35, tc(best), 28, ov), i * 260); } else hapN('success');
-  busy = false; render();
+  // 2) Deckel auf, Lichtblitz
+  if (!run.skip) { box.classList.add('open'); hapN('success'); await cxWait(380); }
+  if (CX !== run) return;
+  ov.classList.add('shown');
+  setTimeout(() => box.remove(), RM ? 0 : 650);
+  if (n === 1) await cxPlaySingle(ov, res[0], run); else await cxPlayMulti(ov, res, run);
+  if (CX !== run) return;
+  run.done = true;
+  ov.classList.add('done');
+}
+
+function cxSingle(x) {
+  const g = genesOf(x.g);
+  const genes = GSLOTS.map(({ s, label }) => { const i = geneInfo(g, s); return `<div class="cx-g ${i.z ? 'z' : ''} ${i.tier >= 3 && !i.z ? 'hi' : ''}" style="--rc:${tc(i.tier)}" data-s="${s}"><span class="l">${label}</span><b>${i.z ? '–' : i.name}</b><span class="t">${i.z ? 'keins' : tierName(i.tier)}</span><em>+${i.pts}</em></div>`; }).join('');
+  const combo = comboOf(traitsOf(g));
+  return `<div class="cx-one">
+    <div class="cx-cat"><div class="cx-glow"></div><div class="cx-art">${catSilhouette()}</div></div>
+    <div class="cx-name">${catName(x.cid)} <small class="mu">#${x.cid}</small></div>
+    <div class="cx-val"><small>KATZENWERT</small><b class="cx-num">0</b><i class="cx-flare"></i></div>
+    <div class="cx-genes">${genes}</div>
+    <div class="cx-combo">${combo.m > 1 ? `<span class="cx-cb">✨ Kombo-Bonus ×${String(combo.m).replace('.', ',')} <small>${combo.n} starke Gene</small></span>` : `<span class="cx-nocb">Kein Kombo-Bonus · ab 2 starken Genen (Episch+)</span>`}</div>
+    <div class="cx-final" style="--rc:${tc(x.ti)}"><span class="cx-tier">${tierName(x.ti)}</span><div class="cx-rate">🪙 ${fmt(catRate(x.s, 1))} pro Std. · 🆕 einmalig auf der Welt</div></div>
+    <div class="cx-btns"><button class="btn sec" data-a="gcat" data-cid="${x.cid}">🧬 Details</button><button class="btn" data-a="gclose">Weiter</button></div>
+  </div>`;
+}
+async function cxPlaySingle(ov, x, run) {
+  const g = genesOf(x.g), art = ov.querySelector('.cx-art'), num = ov.querySelector('.cx-num'), cat = ov.querySelector('.cx-cat');
+  const combo = comboOf(traitsOf(g));
+  let val = 0;
+  await cxWait(350);
+  for (let i = 0; i < SLOTS.length; i++) {
+    if (run.skip) break;
+    const s = SLOTS[i], info = geneInfo(g, s), row = ov.querySelector(`.cx-g[data-s="${s}"]`);
+    row.classList.add('on');
+    art.innerHTML = catSVG(partialView(g, i), { aura: i >= SLOTS.indexOf('u') });
+    if (i === 0) anim(art, [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' }], { duration: 380 });
+    else bump(cat, 1 + 0.03 + info.tier * 0.015, 300);
+    if (info.pts) { tween(num, val, val + info.pts, 230); val += info.pts; bump(num.parentElement, 1.08 + Math.min(0.12, info.tier * 0.03), 260); }
+    hap(info.tier >= 4 ? 'heavy' : info.tier >= 2 ? 'medium' : 'light');
+    if (info.tier >= 4 && !info.z) { hapN('success'); const b = row.getBoundingClientRect(); sparks(b.left + b.width / 2, b.top + b.height / 2, tc(info.tier), 14, ov); }
+    await cxWait(info.tier >= 4 && !info.z ? 520 : 250);
+  }
+  if (!run.skip) await cxWait(200);
+  if (combo.m > 1 && !run.skip) {
+    ov.querySelector('.cx-combo').classList.add('on'); hap('heavy');
+    await cxWait(420);
+    const v = ov.querySelector('.cx-val'); v.classList.add('impact');
+    anim(v, [{ transform: 'scale(1)' }, { transform: 'scale(1.32)', offset: 0.35 }, { transform: 'scale(.94)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 560, fill: 'none' });
+    tween(num, val, x.s, 520); hapN('success');
+    const b = v.getBoundingClientRect(); sparks(b.left + b.width / 2, b.top + b.height / 2, '#ffc83d', 22, ov);
+    await cxWait(650);
+  }
+  // Endzustand (auch beim Überspringen)
+  ov.querySelectorAll('.cx-g').forEach(r => r.classList.add('on'));
+  art.innerHTML = catSVG(catView(g, x.ti));
+  num.textContent = fmt(x.s);
+  if (combo.m > 1) ov.querySelector('.cx-combo').classList.add('on'); else ov.querySelector('.cx-combo').classList.add('on', 'soft');
+  ov.querySelector('.cx-final').classList.add('on');
+  ov.style.setProperty('--rc', tc(x.ti));
+  if (!run.skip || x.ti >= 3) { hapN('success'); }
+  if (x.ti >= 3) for (let i = 0; i < 3; i++) setTimeout(() => { if (CX === run) { const b = cat.getBoundingClientRect(); sparks(b.left + b.width / 2, b.top + b.height / 2, tc(x.ti), 26, ov); } }, i * 240);
+  await cxWait(300);
+}
+
+function cxMulti(res) {
+  const best = res.reduce((m, x, i) => (x.s > res[m].s ? i : m), 0), total = res.reduce((t, x) => t + x.s, 0);
+  const cards = res.map((x, i) => {
+    const g = genesOf(x.g), combo = comboOf(traitsOf(g));
+    const dots = SLOTS.map((s, j) => { const k = geneInfo(g, s); return `<i style="--rc:${k.z ? '#ffffff30' : tc(k.tier)};--d:${j * 45}ms" title="${GENES[s].label}: ${k.name}"></i>`; }).join('');
+    return `<button class="cx-card" style="--rc:${tc(x.ti)}" data-a="gcat" data-cid="${x.cid}" data-i="${i}">
+      ${i === best ? '<span class="cx-best">👑 Bester Fund</span>' : ''}
+      <div class="cx-art">${catSilhouette()}</div>
+      <div class="n">${catName(x.cid)} <small class="mu">#${x.cid}</small></div>
+      <div class="v"><b class="cx-num">0</b> <small>Wert</small>${combo.m > 1 ? ` <span class="cx-mx">×${String(combo.m).replace('.', ',')}</span>` : ''}</div>
+      <div class="cx-dots">${dots}</div>
+      <span class="cx-tier sm">${tierName(x.ti)}</span>
+    </button>`;
+  }).join('');
+  return `<div class="cx-many"><h2 class="cx-h">Deine Beute</h2><div class="cx-cards">${cards}</div>
+    <div class="cx-sum">Gesamtwert <b class="cx-total">0</b> · ${fmt(res.reduce((t, x) => t + catRate(x.s, 1), 0))} 🪙/Std.</div>
+    <p class="mu c cx-tip">Tippe auf eine Katze, um alle Gene zu sehen.</p>
+    <div class="cx-btns"><button class="btn full" data-a="gclose">Weiter</button></div></div>`;
+}
+async function cxPlayMulti(ov, res, run) {
+  const cards = [...ov.querySelectorAll('.cx-card')], tot = ov.querySelector('.cx-total');
+  let total = 0;
+  await cxWait(250);
+  for (let i = 0; i < res.length; i++) {
+    if (run.skip) break;
+    const x = res[i], el = cards[i];
+    el.classList.add('on'); hap('light');
+    await cxWait(180);
+    if (run.skip) break;
+    const art = el.querySelector('.cx-art');
+    art.innerHTML = catSVG(catView(genesOf(x.g), x.ti), { aura: false });
+    anim(art, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 360 });
+    el.classList.add('lit');
+    tween(el.querySelector('.cx-num'), 0, x.s, 520); tween(tot, total, total + x.s, 520); total += x.s;
+    await cxWait(560);
+    el.classList.add('done'); bump(el, 1.06 + x.ti * 0.012, 320);
+    hap(x.ti >= 4 ? 'heavy' : x.ti >= 2 ? 'medium' : 'light');
+    if (x.ti >= 3) { const b = el.getBoundingClientRect(); sparks(b.left + b.width / 2, b.top + b.height / 2, tc(x.ti), 18, ov); }
+    await cxWait(x.ti >= 3 ? 420 : 240);
+  }
+  cards.forEach((el, i) => {
+    if (!el.classList.contains('done')) el.querySelector('.cx-art').innerHTML = catSVG(catView(genesOf(res[i].g), res[i].ti), { aura: false });
+    el.classList.add('on', 'lit', 'done');
+    el.querySelector('.cx-num').textContent = fmt(res[i].s);
+  });
+  tot.textContent = fmt(res.reduce((t, x) => t + x.s, 0));
+  ov.querySelector('.cx-many').classList.add('end');
+  const best = res.reduce((m, x) => Math.max(m, x.ti), 0);
+  hapN('success');
+  if (best >= 3) for (let i = 0; i < 3; i++) setTimeout(() => { if (CX === run) sparks(innerWidth / 2, innerHeight * 0.4, tc(best), 24, ov); }, i * 240);
 }
 
 // ---------- Minispiele ----------
 function gameShell(title, inner) {
-  $('#game').innerHTML = `<div class="full-ov"><div class="hud"><span>${title}</span><span id="hs"></span><button class="btn sm sec sp" data-a="gclose">✕</button></div>${inner}</div>`;
+  openGame(`<div class="full-ov"><div class="hud"><span>${title}</span><span id="hs"></span><button class="btn sm sec sp" data-a="gclose">✕</button></div>${inner}</div>`);
 }
 async function startGame(g) {
   let st;
@@ -600,9 +826,9 @@ async function startGame(g) {
 }
 async function finishGame(tok, score, label) {
   let r;
-  try { r = await api('mg/finish', { tok, score }); } catch (e) { $('#game').innerHTML = ''; render(); return; }
+  try { r = await api('mg/finish', { tok, score }); } catch (e) { closeGame(); render(); return; }
   hapN('success');
-  $('#game').innerHTML = '';
+  closeGame();
   modal = { t: 'reward', icon: label, title: r.rewarded ? 'Geschafft!' : 'Gut gespielt!', text: r.rewarded ? rewardText({ coins: r.coins, shards: r.shards }) : 'Heute keine Belohnungen mehr' };
   render();
 }
@@ -685,9 +911,35 @@ function showSetup() {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   if (!el) return;
-  if (el.dataset.a === 'gclose') { $('#game').innerHTML = ''; render(); return; }
-  act(el.dataset.a, el.dataset, e, el);
+  if (el.dataset.a === 'gclose') { closeGame(); render(); return; }
+  if (el.dataset.a === 'cskip') { cxSkip(); return; }
+  const p = el.matches('button') && !busy ? (el.classList.add('wait'), el) : null;
+  Promise.resolve(act(el.dataset.a, el.dataset, e, el)).finally(() => p && p.classList.remove('wait'));
 });
+// Akkordeons (Hilfe): weich auf- und zuklappen
+document.addEventListener('click', e => {
+  const s = e.target.closest('details > summary');
+  if (!s) return;
+  e.preventDefault();
+  const d = s.parentElement, b = d.querySelector('.hb');
+  if (d.open) { if (d.dataset.closing) return; d.dataset.closing = 1; anim(b, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 160, easing: 'ease-in' }).finished.then(() => { d.open = false; delete d.dataset.closing; }); if (RM) { d.open = false; delete d.dataset.closing; } }
+  else { d.open = true; anim(b, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 260 }); hap('soft'); }
+});
+function openGame(html) {
+  const g = $('#game');
+  g.innerHTML = html;
+  anim(g.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  return g.firstElementChild;
+}
+function closeGame() {
+  const g = $('#game'), ov = g.firstElementChild;
+  CX = null;
+  if (!ov) return;
+  ov.style.pointerEvents = 'none';
+  const done = () => { if (g.firstElementChild === ov) g.innerHTML = ''; };
+  anim(ov, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.03)' }], { duration: 240, easing: 'ease-in' }).finished.then(done, done);
+  if (RM) done();
+}
 
 function tick() {
   if (!S) return;
@@ -699,7 +951,7 @@ function tick() {
 }
 setInterval(tick, 1000);
 // Pflege-Anzeigen (Hunger/Spaß) alle 30 s auffrischen, ohne offene Dialoge oder Eingaben zu stören
-setInterval(() => { if (S && !modal && !$('#game').innerHTML && (tab === 'home' || tab === 'cats') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }, 30000);
+setInterval(() => { if (S && !$('#game').innerHTML && (tab === 'home' || tab === 'cats') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }, 30000);
 
 async function boot() {
   try { if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#140c2b'); tg.setBackgroundColor('#140c2b'); tg.setBottomBarColor && tg.setBottomBarColor('#140c2b'); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } } catch (e) {}
@@ -709,7 +961,9 @@ async function boot() {
   }
   app.innerHTML = `<div class="splash"><div class="load">${catSVG(catView(rollGenes(1), 0), { mood: 'sleep' })}<p class="mu">Lade deine Katzen …</p></div></div>`;
   try { await api('me'); } catch (e) { if (e.setup) showSetup(); else app.innerHTML = `<div class="splash"><div><div style="font-size:50px">😿</div><p class="mu">${esc(e.message || 'Verbindung fehlgeschlagen')}</p><button class="btn" onclick="location.reload()">Nochmal versuchen</button></div></div>`; return; }
+  app.innerHTML = '';
   render();
+  soft($('main'), 12);
   if (!ls.get('cw_intro')) { ls.set('cw_intro', '1'); modal = { t: 'intro' }; renderModal(); }
 }
 boot();

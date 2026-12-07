@@ -127,6 +127,11 @@ test('Admin: nur Admin, Sperre, Rundnachricht', async () => {
   expect((await call('me', null, 222)).status).toBe(403);
   await call('admin/block', { id: 222, on: false }, 999);
   expect((await call('me', null, 222)).status).toBe(200);
+  const before = (await call('me', null, 222)).j.p.coins;
+  expect((await call('admin/gift', { id: 222, amount: 500 }, 111)).status).toBe(403);
+  expect((await call('admin/gift', { id: 222, amount: -5 }, 999)).status).toBe(400);
+  expect((await call('admin/gift', { id: 222, amount: 500 }, 999)).status).toBe(200);
+  expect((await call('me', null, 222)).j.p.coins).toBe(before + 500);
   const real = globalThis.fetch; let n = 0;
   globalThis.fetch = async () => { n++; return new Response(JSON.stringify({ ok: true })); };
   const e2 = { ...env, BOT_TOKEN: 'x:y' }; env.BOT_TOKEN = 'x:y';

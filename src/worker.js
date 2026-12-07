@@ -695,6 +695,15 @@ A.adminBlock = async (env, u, b) => {
   if (b.on) { await exec(env, "DELETE FROM market WHERE seller=?", id); await exec(env, "UPDATE trades SET status='void' WHERE status='open' AND (from_id=? OR to_id=?)", id, id); }
   return { msg: b.on ? 'Spieler gesperrt.' : 'Sperre aufgehoben.' };
 };
+A.adminGift = async (env, u, b) => {
+  needAdmin(env, u);
+  const id = Number(b.id), amt = Math.floor(Number(b.amount));
+  if (!Number.isFinite(amt) || amt < 1 || amt > 10000000) throw new Err('Bitte eine Menge zwischen 1 und 10.000.000 eingeben.');
+  if (!(await exec(env, 'UPDATE players SET coins=coins+? WHERE id=?', amt, id))) throw new Err('Spieler nicht gefunden.');
+  const note = String(b.text || '').trim().slice(0, 500);
+  const r = await tg(env, 'sendMessage', { chat_id: id, text: `🎁 Du hast ${amt.toLocaleString('de-DE')} 🪙 Coins geschenkt bekommen!${note ? '\n\n' + note : ''}`, reply_markup: playKb(env.APP_URL || '') }).catch(() => ({ ok: false }));
+  return { msg: `${amt.toLocaleString('de-DE')} Coins gesendet ✓${r && r.ok ? '' : ' (Benachrichtigung nicht zugestellt)'}` };
+};
 A.adminMsg = async (env, u, b) => {
   needAdmin(env, u);
   const text = String(b.text || '').trim().slice(0, 3500);
