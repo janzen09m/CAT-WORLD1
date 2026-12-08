@@ -11,7 +11,7 @@ const DEV = new URLSearchParams(location.search).get('dev');
 const WORKER = 'https://catworld.janzen09m.workers.dev';
 const $ = s => document.querySelector(s);
 const app = $('#app');
-let S = null, off = 0, tab = 'home', flt = -1, sortBy = 'score', modal = null, busy = false, top = null;
+let S = null, off = 0, tab = 'home', flt = -1, sortBy = 'score', modal = null, mStack = [], busy = false, top = null;
 let T = { sec: 'market', sort: 'score', tier: -1, market: null, trades: null };
 let ADM = { stats: null, users: null, q: '', sort: 'seen', page: 0, bc: null };
 let apiBase = '';
@@ -294,7 +294,10 @@ function renderModal() {
   const cur = root.querySelector('.ov:not(.out)');
   if (!modal) { if (cur) closeSheet(cur); return; }
   const m = modal, key = m.t + ':' + (m.cid ?? m.id ?? '');
-  const inner = (m.t !== 'reward' && m.t !== 'intro' ? '<button class="x" data-a="close" aria-label="Schließen">✕</button>' : '') + modalBody(m);
+  // Das Schließen-Kreuz liegt außerhalb des scrollbaren Bereichs (.sb), damit es beim
+  // Wischen/Scrollen im Modal immer oben rechts in seiner Ecke bleibt.
+  const xBtn = m.t !== 'reward' && m.t !== 'intro' ? '<button class="x" data-a="close" aria-label="Schließen">✕</button>' : '';
+  const inner = xBtn + `<div class="sb">${modalBody(m)}</div>`;
   if (!cur) {
     root.querySelectorAll('.ov.out').forEach(o => o.remove());
     root.appendChild(frag(`<div class="ov" data-a="ovclose" data-k="${key}"><div class="sheet">${inner}</div></div>`));
@@ -307,7 +310,13 @@ function renderModal() {
   const sh = cur.firstElementChild, h0 = sh.offsetHeight, changed = cur.dataset.k !== key;
   cur.dataset.k = key;
   morph(sh, inner);
-  if (changed) { sh.scrollTop = 0; [...sh.children].forEach(k => soft(k, 10)); focusHelp(sh, m); }
+  const sb = sh.querySelector('.sb');
+  if (changed) {
+    // Beim Zurückkehren zu einem Modal (z. B. nach dem Schließen einer darüber geöffneten
+    // Detailansicht) die zuvor gemerkte Scroll-Position wiederherstellen statt nach oben zu springen.
+    if (sb) { sb.scrollTop = m.scrollY || 0; [...sb.children].forEach(k => soft(k, 10)); }
+    focusHelp(sh, m);
+  }
   const h1 = sh.offsetHeight;
   if (h1 > h0 + 4) anim(sh, [{ transform: `translateY(${h1 - h0}px)` }, { transform: 'translateY(0)' }], { duration: 340 });
 }
@@ -320,9 +329,24 @@ function closeSheet(ov) {
 }
 function focusHelp(sh, m) {
   if (m.t !== 'help' || !m.open) return;
-  const d = sh.querySelector('details[open]');
-  if (d) sh.scrollTop = Math.max(0, d.offsetTop - 60);
+  const sb = sh.querySelector('.sb') || sh;
+  const d = sb.querySelector('details[open]');
+  if (d) sb.scrollTop = Math.max(0, d.offsetTop - 60);
 }
+// Navigiert in ein neues Modal, merkt sich aber das aktuelle (inkl. Scroll-Position) als "zurück"-Ziel.
+function navModal(m) {
+  if (modal) {
+    const sb = $('#modal .ov:not(.out) .sb');
+    modal.scrollY = sb ? sb.scrollTop : 0;
+    mStack.push(modal);
+  }
+  modal = m;
+}
+// Zum vorherigen Modal zurück (ohne neu zu rendern – Aufrufer übernimmt das Rendering).
+function popModal() { modal = mStack.length ? mStack.pop() : null; }
+// Beendet die ganze Modal-Kette (z. B. nach Tab-Wechsel oder einer abschließenden Aktion).
+function resetModal() { modal = null; mStack.length = 0; }
+function closeModal() { popModal(); renderModal(); }
 function modalBody(m) {
   let h = '';
   if (m.t === 'cat') h = catModal(m);
@@ -524,12 +548,12 @@ const ask = msg => new Promise(res => {
   res(confirm(msg));
 });
 const openCat = async cid => {
-  modal = { t: 'cat', cid }; renderModal(); hap('soft');
-  try { const info = await api('cat/info', { cid }); if (modal && modal.t === 'cat' && modal.cid === cid) { modal.info = info; modal.keep = true; renderModal(); } } catch (e) { if (!owned(cid)) { modal = null; renderModal(); } }
+  navModal({ t: 'cat', cid }); renderModal(); hap('soft');
+  try { const info = await api('cat/info', { cid }); if (modal && modal.t === 'cat' && modal.cid === cid) { modal.info = info; modal.keep = true; renderModal(); } } catch (e) { if (!owned(cid)) closeModal(); }
 };
 const openPlayer = async id => {
-  modal = { t: 'player', id }; renderModal();
-  try { const data = await api('player', { id }); if (modal && modal.t === 'player') { modal.data = data; renderModal(); } } catch (e) { modal = null; renderModal(); }
+  navModal({ t: 'player', id }); renderModal();
+  try { const data = await api('player', { id }); if (modal && modal.t === 'player') { modal.data = data; renderModal(); } } catch (e) { closeModal(); }
 };
 async function refreshCatModal() { if (modal && modal.t === 'cat') { const keep = modal; keep.keep = true; try { keep.info = await api('cat/info', { cid: keep.cid }); } catch (e) {} } }
 
@@ -543,7 +567,7 @@ async function act(a, d, e, el) {
         if (mn) scrollMem[tab] = mn.scrollTop;
         const dir = Object.keys(views).indexOf(d.t) > Object.keys(views).indexOf(tab) ? 1 : -1;
         tab = d.t; top = null;
-        if (modal && d.t === 'trade') modal = null;
+        if (modal && d.t === 'trade') resetModal();
         render(); hap('soft');
         const m2 = $('main'); m2.scrollTop = scrollMem[tab] || 0;
         anim(m2, [{ opacity: 0, transform: `translateX(${dir * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 280 });
@@ -553,18 +577,18 @@ async function act(a, d, e, el) {
       case 'flt': flt = Number(d.f); render(); soft($('.grid') || $('main .card:last-child'), 6); break;
       case 'sort': sortBy = d.k; render(); soft($('.grid'), 6); break;
       case 'cat': busy = false; await openCat(Number(d.cid)); break;
-      case 'close': modal = null; renderModal(); break;
-      case 'ovclose': if (e.target.classList.contains('ov') && !['reward', 'intro'].includes(modal && modal.t)) { modal = null; renderModal(); } break;
+      case 'close': closeModal(); break;
+      case 'ovclose': if (e.target.classList.contains('ov') && !['reward', 'intro'].includes(modal && modal.t)) closeModal(); break;
       case 'pet': heart(el, e); hap('light'); break;
-      case 'help': modal = { t: 'help', open: d.s || '' }; renderModal(); break;
+      case 'help': navModal({ t: 'help', open: d.s || '' }); renderModal(); break;
       case 'collect': { const r = await api('collect', {}); sparks(innerWidth / 2, innerHeight * 0.55, '#ffc83d', 26); hapN('success'); toast('🪙 +' + fmt(r.got) + ' eingesammelt', 'ok'); render(); break; }
       case 'feed': case 'play': { const r = await api('care', { cid: +d.cid, act: a }); hap('light'); toast(r.msg, 'ok'); render(); break; }
       case 'team': { const r = await api('team', { cid: +d.cid, on: d.on === '1' }); toast(r.msg, 'ok'); render(); break; }
       case 'upgrade': { const r = await api('upgrade', { cid: +d.cid }); sparks(innerWidth / 2, innerHeight * 0.3, '#a78bfa', 30); hapN('success'); toast(r.msg, 'ok'); if (modal) modal.keep = true; render(); break; }
-      case 'recycle': { const c = owned(+d.cid); busy = false; if (!c || !(await ask(`${catName(c.cid)} #${c.cid} für immer verabschieden? Diese einmalige Katze verschwindet dann.`))) break; busy = true; const r = await api('recycle', { cid: +d.cid }); modal = null; toast(r.msg, 'ok'); render(); break; }
+      case 'recycle': { const c = owned(+d.cid); busy = false; if (!c || !(await ask(`${catName(c.cid)} #${c.cid} für immer verabschieden? Diese einmalige Katze verschwindet dann.`))) break; busy = true; const r = await api('recycle', { cid: +d.cid }); popModal(); toast(r.msg, 'ok'); render(); break; }
       case 'msell': { const price = Number($('#sp').value); const r = await api('market/sell', { cid: +d.cid, price }); toast(r.msg, 'ok'); modal.keep = true; render(); break; }
       case 'mcancel': { const r = await api('market/cancel', { cid: +d.cid }); toast(r.msg, 'ok'); modal.keep = true; render(); break; }
-      case 'mbuy': { const c = modal.info && modal.info.cat; busy = false; if (!c || !(await ask(`${catName(c.cid)} #${c.cid} für ${fmt(c.price)} 🪙 kaufen?`))) break; busy = true; const r = await api('market/buy', { cid: +d.cid }); hapN('success'); sparks(innerWidth / 2, innerHeight * 0.3, '#ffc83d', 30); modal = null; toast(r.msg, 'ok'); T.market = null; render(); loadTrade(true); break; }
+      case 'mbuy': { const c = modal.info && modal.info.cat; busy = false; if (!c || !(await ask(`${catName(c.cid)} #${c.cid} für ${fmt(c.price)} 🪙 kaufen?`))) break; busy = true; const r = await api('market/buy', { cid: +d.cid }); hapN('success'); sparks(innerWidth / 2, innerHeight * 0.3, '#ffc83d', 30); popModal(); toast(r.msg, 'ok'); T.market = null; render(); loadTrade(true); break; }
       case 'tsec': T.sec = d.k; render(); busy = false; await loadTrade(true); break;
       case 'mtier': T.tier = Number(d.k); T.market = null; render(); busy = false; loadTrade(true); break;
       case 'msort': T.sort = d.k; T.market = null; render(); busy = false; loadTrade(true); break;
@@ -574,15 +598,16 @@ async function act(a, d, e, el) {
         let data = modal && modal.t === 'player' && modal.id === id ? modal.data : null;
         if (!data) data = await api('player', { id });
         busy = true;
-        modal = { t: 'tradeNew', to: id, toName: data.player.name, cats: data.cats.filter(c => !c.price && !c.away), want: d.want || '' };
-        if (!modal.cats.length) { toast('Dieser Sammler hat gerade keine tauschbaren Katzen.', 'err'); modal = null; }
+        const cats = data.cats.filter(c => !c.price && !c.away);
+        if (!cats.length) { toast('Dieser Sammler hat gerade keine tauschbaren Katzen.', 'err'); busy = false; break; }
+        navModal({ t: 'tradeNew', to: id, toName: data.player.name, cats, want: d.want || '' });
         renderModal(); break;
       }
       case 'tradesend': {
         const give = Number($('#tg').value), want = Number($('#tw').value), coins = Number($('#tcn').value) || 0;
         if (!give) { toast('Du hast keine freie Katze zum Tauschen.', 'err'); break; }
         const r = await api('trade/offer', { to: Number(d.to), give, want, coins });
-        hapN('success'); modal = null; toast(r.msg, 'ok'); render(); break;
+        hapN('success'); popModal(); toast(r.msg, 'ok'); render(); break;
       }
       case 'taccept': { busy = false; if (!(await ask('Diesen Tausch annehmen?'))) break; busy = true; const r = await api('trade/accept', { id: +d.id }); hapN('success'); sparks(innerWidth / 2, innerHeight * 0.4, '#a78bfa', 30); toast(r.msg, 'ok'); loadTrade(true); render(); break; }
       case 'tdecline': { const r = await api('trade/decline', { id: +d.id }); toast(r.msg, 'ok'); loadTrade(true); render(); break; }
@@ -592,8 +617,8 @@ async function act(a, d, e, el) {
       case 'daily': { const r = await api('daily', {}); hapN('success'); modal = { t: 'reward', icon: '🎁', title: `Tag ${r.streak} der Serie!`, text: rewardText(r.reward) }; render(); break; }
       case 'qclaim': { const r = await api('quest/claim', { k: d.k }); hapN('success'); toast(r.msg, 'ok'); render(); break; }
       case 'exp-pick': modal = { t: 'exppick' }; renderModal(); break;
-      case 'exp-cat': modal = { t: 'expdur', cid: +d.cid }; renderModal(); break;
-      case 'exp-go': { const r = await api('exp/start', { cid: +d.cid, h: +d.h }); modal = null; toast('🧭 ' + r.msg, 'ok'); if (tab !== 'adv') { tab = 'adv'; render(); $('main').scrollTop = 0; soft($('main')); } else render(); break; }
+      case 'exp-cat': navModal({ t: 'expdur', cid: +d.cid }); renderModal(); break;
+      case 'exp-go': { const r = await api('exp/start', { cid: +d.cid, h: +d.h }); resetModal(); toast('🧭 ' + r.msg, 'ok'); if (tab !== 'adv') { tab = 'adv'; render(); $('main').scrollTop = 0; soft($('main')); } else render(); break; }
       case 'exp-claim': { const r = await api('exp/claim', { slot: +d.slot }); hapN('success'); modal = { t: 'reward', icon: '🧭', title: 'Expedition geschafft!', text: rewardText(r.reward) }; render(); break; }
       case 'profile': modal = { t: 'profile' }; renderModal(); break;
       case 'rename': { await api('rename', { name: $('#nm').value }); toast('Gespeichert ✓', 'ok'); render(); break; }
@@ -603,7 +628,7 @@ async function act(a, d, e, el) {
       case 'fish': busy = false; await startGame('fish'); break;
       case 'memory': busy = false; await startGame('memory'); break;
       // ----- Admin -----
-      case 'admin': modal = { t: 'admin' }; ADM.stats = null; ADM.users = null; ADM.page = 0; renderModal(); busy = false; await adminLoad(); break;
+      case 'admin': navModal({ t: 'admin' }); ADM.stats = null; ADM.users = null; ADM.page = 0; renderModal(); busy = false; await adminLoad(); break;
       case 'adsearch': ADM.q = $('#aq').value.trim(); ADM.page = 0; busy = false; await adminUsers(); break;
       case 'adsort': ADM.sort = d.k; ADM.page = 0; ADM.q = ($('#aq') || { value: ADM.q }).value.trim(); busy = false; await adminUsers(); break;
       case 'adpage': ADM.page = Math.max(0, ADM.page + Number(d.d)); busy = false; await adminUsers(); break;
@@ -612,10 +637,10 @@ async function act(a, d, e, el) {
         if (d.on === '1' && !(await ask('Diesen Spieler sperren? Er kann das Spiel nicht mehr nutzen.'))) break;
         busy = true; const r = await api('admin/block', { id: +d.id, on: d.on === '1' }); toast(r.msg, 'ok'); busy = false; await adminUsers(); break;
       }
-      case 'adgiftopen': modal = { t: 'adgift', id: +d.id, name: d.name }; renderModal(); break;
-      case 'adgiftsend': { const r = await api('admin/gift', { id: +d.id, amount: +$('#agn').value, text: $('#agt').value }); toast(r.msg, 'ok'); modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
-      case 'admsgopen': modal = { t: 'admsg', id: +d.id, name: d.name }; renderModal(); break;
-      case 'admsgsend': { const r = await api('admin/msg', { id: +d.id, text: $('#amt').value }); toast(r.msg, 'ok'); modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
+      case 'adgiftopen': navModal({ t: 'adgift', id: +d.id, name: d.name }); renderModal(); break;
+      case 'adgiftsend': { const r = await api('admin/gift', { id: +d.id, amount: +$('#agn').value, text: $('#agt').value }); toast(r.msg, 'ok'); popModal(); if (!modal || modal.t !== 'admin') modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
+      case 'admsgopen': navModal({ t: 'admsg', id: +d.id, name: d.name }); renderModal(); break;
+      case 'admsgsend': { const r = await api('admin/msg', { id: +d.id, text: $('#amt').value }); toast(r.msg, 'ok'); popModal(); if (!modal || modal.t !== 'admin') modal = { t: 'admin' }; renderModal(); busy = false; await adminLoad(); break; }
       case 'bcsend': {
         const text = ($('#bct').value || '').trim();
         busy = false;

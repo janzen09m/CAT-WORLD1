@@ -76,8 +76,11 @@ nav .dot{position:absolute;top:4px;right:calc(50% - 22px);width:10px;height:10px
 /* Modal */
 .ov{position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .ov.out{pointer-events:none}
-.sheet{width:100%;max-width:560px;max-height:92%;overflow-y:auto;background:linear-gradient(#2a1c59,#1a1038);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));position:relative;will-change:transform;overscroll-behavior:contain;box-shadow:0 -10px 40px #0008}
-.sheet::-webkit-scrollbar{display:none}.x{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:12px;background:var(--card2);font-size:18px;z-index:3;transition:transform .18s}.x:active{transform:scale(.88)}
+.sheet{width:100%;max-width:560px;max-height:92%;overflow:hidden;background:linear-gradient(#2a1c59,#1a1038);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;position:relative;display:flex;flex-direction:column;will-change:transform;box-shadow:0 -10px 40px #0008}
+/* .sb ist der eigentliche Scroll-Container im Modal, damit das Schließen-Kreuz (.x) als Geschwister-Element
+   immer fix oben rechts in seiner Ecke bleibt, egal wie weit im Inhalt gescrollt wird. */
+.sb{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.sb::-webkit-scrollbar{display:none}.x{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:12px;background:var(--card2);font-size:18px;z-index:3;transition:transform .18s}.x:active{transform:scale(.88)}
 .hero{height:210px;position:relative;margin:-4px 0 6px}.hero svg{height:100%;width:100%}
 .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 55%,var(--rc) 0%,transparent 62%);opacity:.3}
 .hero svg{position:relative}
