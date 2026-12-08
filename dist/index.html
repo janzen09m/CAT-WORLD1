@@ -1,0 +1,2350 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#140c2b"><title>Cat World</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><style>:root{--bg:#140c2b;--bg2:#1d1240;--card:rgba(255,255,255,.075);--card2:rgba(255,255,255,.12);--line:rgba(255,255,255,.1);--tx:#F6F2FF;--mu:#A99ECB;--pink:#FF6FB5;--vio:#7C5CFF;--gold:#FFC83D;--ok:#3DDC97;--bad:#FF5C7A;--grad:linear-gradient(135deg,#FF6FB5,#7C5CFF);--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:500 15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body{background:radial-gradient(120% 60% at 50% -10%,#3b2a7a 0%,transparent 60%),var(--bg)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 14px 96px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+main::-webkit-scrollbar{display:none}
+h2{font-size:18px;font-weight:800;margin:18px 2px 10px;display:flex;align-items:center;gap:8px}
+h2 small{font-size:12px;font-weight:600;color:var(--mu);margin-left:auto}
+.top{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--tg-safe-area-inset-top,0px)) 14px 6px}
+.avatar{width:42px;height:42px;border-radius:14px;background:var(--grad);display:grid;place-items:center;font-weight:800;font-size:18px;position:relative;flex:none;box-shadow:0 4px 14px #7c5cff55}
+.avatar b{position:absolute;right:-5px;bottom:-5px;background:var(--gold);color:#3a2a00;font-size:10px;padding:1px 5px;border-radius:9px;font-weight:800}
+.who{flex:1;min-width:0}.who .nm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp{height:6px;border-radius:6px;background:#ffffff1c;margin-top:5px;overflow:hidden}.xp i{display:block;height:100%;background:var(--grad);border-radius:6px;transition:width .5s}
+.cur{display:flex;gap:6px}.pill{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 10px;font-weight:800;display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;backdrop-filter:blur(8px)}
+.btn{background:var(--grad);border-radius:14px;padding:11px 16px;font-weight:800;text-align:center;box-shadow:0 6px 18px #7c5cff44;transition:transform .18s cubic-bezier(.2,.9,.3,1.3),opacity .25s,filter .25s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:scale(.95)}.btn.sec{background:var(--card2);box-shadow:none}.btn.gold{background:linear-gradient(135deg,#FFD84A,#FF9F1C);color:#3a2300;box-shadow:0 6px 18px #ffb52e44}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:11px}.btn.full{width:100%}.btn[disabled],.btn.off{opacity:.4;pointer-events:none;filter:grayscale(.4)}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.sp{flex:none!important}
+.mu{color:var(--mu)}.c{text-align:center}
+/* Raum */
+.room{position:relative;height:290px;border-radius:26px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(#5a3d9c,#3b2a7a 62%);box-shadow:0 12px 30px #0006}
+.room.night{background:linear-gradient(#1b1450,#2b1d68 62%)}
+.room .floor{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(#8a5a3c,#6b4129);border-top:3px solid #00000030}
+.room .rug{position:absolute;left:50%;bottom:6px;width:80%;height:46px;margin-left:-40%;border-radius:50%;background:radial-gradient(#ff6fb5aa,#7c5cff77);filter:blur(.3px)}
+.room svg.deco{position:absolute;inset:0;width:100%;height:100%}
+.team{position:absolute;left:0;right:0;bottom:14px;padding:0 6px;display:flex;justify-content:center;align-items:flex-end;gap:0}
+.pet{flex:none;position:relative;transition:transform .15s}.pet:active{transform:scale(.93)}
+.pet svg{display:block;width:100%;height:auto;overflow:visible}
+.pet .lv{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:#000a;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:800;white-space:nowrap}
+.heart{position:absolute;font-size:22px;pointer-events:none;animation:up 1s ease-out forwards;z-index:5}
+@keyframes up{to{transform:translate(var(--dx,0),-70px) scale(1.3);opacity:0}}
+.empty-room{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--mu)}
+/* Einnahmen */
+.inc{display:flex;align-items:center;gap:12px}.inc .big{font-size:26px;font-weight:900;color:var(--gold);line-height:1}
+.bar{height:9px;border-radius:9px;background:#ffffff1a;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;transition:width .6s;background:var(--grad)}
+.bar.f i{background:linear-gradient(90deg,#ff9a3d,#ffd34a)}.bar.p i{background:linear-gradient(90deg,#3db6ff,#7c5cff)}.bar.lo i{background:var(--bad)}
+.care{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.care:first-child{border:0;padding-top:0}
+.care .av{width:54px;height:54px;flex:none;background:#ffffff10;border-radius:16px;padding:2px}
+.care .info{flex:1;min-width:0}.care .nm{font-weight:800;display:flex;gap:6px;align-items:center}
+.care .bars{display:grid;grid-template-columns:20px 1fr;gap:4px 6px;align-items:center;margin-top:5px;font-size:12px}
+.care .acts{display:flex;flex-direction:column;gap:6px}
+.tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:8px;background:#fff2;white-space:nowrap}
+.banner{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#ff6fb533,#7c5cff44);border:1px solid #ff6fb544}
+.banner .em{font-size:30px}
+/* Navigation */
+nav{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;display:flex;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));background:linear-gradient(transparent,#140c2bf0 30%);backdrop-filter:blur(14px);z-index:20}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:16px;color:var(--mu);font-size:11px;font-weight:700;position:relative;transition:.2s}
+nav button .ic{font-size:22px;transition:transform .2s;filter:grayscale(.5)}
+nav button.on{color:#fff;background:var(--card2)}nav button.on .ic{transform:translateY(-2px) scale(1.15);filter:none}
+nav .dot{position:absolute;top:4px;right:calc(50% - 22px);width:10px;height:10px;border-radius:50%;background:var(--bad);border:2px solid var(--bg)}
+/* Katzen-Raster */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:6px 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);font-size:12.5px;font-weight:700;transition:background-color .25s,border-color .25s,transform .18s cubic-bezier(.2,.9,.3,1.3)}.chip:active{transform:scale(.94)}.chip.on{background:var(--grad);border-color:transparent}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.cc{position:relative;background:var(--card);border:1.5px solid var(--rc,#fff3);border-radius:16px;padding:6px 4px 8px;text-align:center;overflow:hidden;transition:transform .12s}
+.cc:active{transform:scale(.95)}.cc::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,var(--rc) 0%,transparent 70%);opacity:.18}
+.cc .art{position:relative;height:96px}.cc svg{height:100%;width:100%}
+.cc .n{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.cc .r{font-size:10px;color:var(--rc);font-weight:800;text-transform:uppercase;letter-spacing:.3px}
+.cc .lvb,.cc .cnt,.cc .tm{position:absolute;top:5px;font-size:10px;font-weight:800;border-radius:8px;padding:1px 6px;background:#000a;z-index:2}
+.cc .lvb{left:5px}.cc .cnt{right:5px;top:auto;bottom:40px;background:var(--gold);color:#3a2a00}.cc .tm{right:5px;background:var(--ok);color:#06331f}
+.cc.lock{opacity:.55}.cc.lock .n{color:var(--mu)}
+.prog{display:flex;align-items:center;gap:10px}.prog .bar{flex:1}
+/* Truhen */
+.chest-card{position:relative;overflow:hidden;display:flex;gap:12px;align-items:center}
+.chest-card::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 15% 50%,var(--cc) 0%,transparent 55%);opacity:.28}
+.chest-card .ch{width:98px;flex:none;position:relative}.chest-card .ch svg{width:100%;filter:drop-shadow(0 8px 14px #0008)}
+.chest-card .bd{flex:1;position:relative;min-width:0}.chest-card .t{font-weight:900;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.odds{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 10px}.odds span{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:8px;background:color-mix(in srgb,var(--c) 28%,#0006);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btns .btn{padding:8px 4px;font-size:12.5px}
+.pity{font-size:12px;color:var(--mu);display:grid;gap:7px}
+/* Modal */
+.ov{position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.ov.out{pointer-events:none}
+.sheet{width:100%;max-width:560px;max-height:92%;overflow:hidden;background:linear-gradient(#2a1c59,#1a1038);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;position:relative;display:flex;flex-direction:column;will-change:transform;box-shadow:0 -10px 40px #0008}
+/* .sb ist der eigentliche Scroll-Container im Modal, damit das Schließen-Kreuz (.x) als Geschwister-Element
+   immer fix oben rechts in seiner Ecke bleibt, egal wie weit im Inhalt gescrollt wird. */
+.sb{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.sb::-webkit-scrollbar{display:none}.x{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:12px;background:var(--card2);font-size:18px;z-index:3;transition:transform .18s}.x:active{transform:scale(.88)}
+.hero{height:210px;position:relative;margin:-4px 0 6px}.hero svg{height:100%;width:100%}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 55%,var(--rc) 0%,transparent 62%);opacity:.3}
+.hero svg{position:relative}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.stat{background:var(--card);border-radius:14px;padding:9px 4px;text-align:center}.stat b{display:block;font-size:16px}.stat span{font-size:11px;color:var(--mu)}
+.rchip{display:inline-block;font-size:11px;font-weight:900;padding:3px 10px;border-radius:10px;background:color-mix(in srgb,var(--rc) 25%,#0007);color:var(--rc);border:1px solid color-mix(in srgb,var(--rc) 50%,transparent);text-transform:uppercase;letter-spacing:.4px}
+.opt{display:flex;align-items:center;gap:10px;padding:11px;border-radius:14px;background:var(--card);margin-bottom:8px;width:100%;text-align:left;transition:transform .18s cubic-bezier(.2,.9,.3,1.3),background-color .2s}.opt:active{transform:scale(.97);background:var(--card2)}
+.opt .em{font-size:26px}.opt .d{flex:1}.opt b{display:block}.opt small{color:var(--mu)}
+/* Quests & Daily */
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{border-radius:12px;background:var(--card);padding:7px 0;text-align:center;font-size:11px;border:1.5px solid transparent}.day b{display:block;font-size:17px;margin:2px 0}
+.day.done{background:#3ddc9722;border-color:#3ddc9755}.day.now{border-color:var(--gold);background:#ffc83d22;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.q{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.q:first-of-type{border:0}.q .em{font-size:24px}.q .d{flex:1;min-width:0}.q .bar{margin-top:5px;height:7px}
+.exp{display:flex;align-items:center;gap:12px}.exp .av{width:58px;height:58px;background:#fff1;border-radius:16px;flex:none}
+/* Spiele */
+.game{display:flex;gap:14px;align-items:center;width:100%;text-align:left}.game .ico{width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:32px;flex:none}
+.game b{font-size:16px;display:block}.game small{color:var(--mu)}
+.full-ov{position:fixed;inset:0;z-index:60;background:linear-gradient(#2b1c63,#140c2b);display:flex;flex-direction:column;padding:calc(10px + var(--tg-safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto}
+.hud{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:18px;padding:6px 4px}
+canvas{flex:1;width:100%;border-radius:20px;background:linear-gradient(#3a2a7e,#241660);touch-action:none;min-height:0}
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;flex:1;align-content:center;padding:6px}
+.mc{aspect-ratio:3/4;perspective:600px;position:relative}.mc>div{position:absolute;inset:0;border-radius:14px;transition:transform .35s;transform-style:preserve-3d}
+.mc .f,.mc .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;display:grid;place-items:center}
+.mc .b{background:var(--grad);font-size:26px;border:2px solid #fff3}.mc .f{background:#fff1;transform:rotateY(180deg);border:1.5px solid #fff3;padding:3px}.mc .f svg{width:100%;height:100%}
+.mc.up>div{transform:rotateY(180deg)}.mc.ok .f{background:#3ddc9733;border-color:var(--ok)}
+.wheel{width:270px;height:270px;margin:6px auto 14px;position:relative}.wheel svg{width:100%;height:100%;transition:transform 4.2s cubic-bezier(.12,.7,.1,1)}
+.wheel .ptr{position:absolute;left:50%;top:-8px;transform:translateX(-50%);font-size:30px;z-index:2;filter:drop-shadow(0 2px 4px #0008)}
+/* Truhen-Öffnung */
+.open-ov{position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 50% 40%,#3a2490,#0d0720);display:flex;flex-direction:column;align-items:center;padding:calc(54px + var(--tg-safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));text-align:center;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.spark{position:absolute;pointer-events:none;border-radius:50%;animation:fly 1.3s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) scale(0);opacity:0}}
+.cx-bg{position:fixed;inset:0;background:radial-gradient(circle at 50% 32%,var(--rc) 0%,transparent 60%);opacity:0;transition:opacity 1s ease;pointer-events:none}
+.cx.done .cx-bg{opacity:.32}
+.cx-skip{position:fixed;top:calc(12px + var(--tg-safe-area-inset-top,0px));right:14px;z-index:5;background:#ffffff1f;border:1px solid #ffffff2e;border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:800;backdrop-filter:blur(8px);transition:opacity .3s,transform .18s}
+.cx-skip:active{transform:scale(.92)}.cx.done .cx-skip{opacity:0;pointer-events:none}
+.cx-stage{display:grid;width:100%;max-width:420px;margin:auto 0}.cx-stage>*{grid-area:1/1}
+.cx-chest{position:relative;display:grid;place-items:center;align-self:center;transition:opacity .45s ease,transform .55s cubic-bezier(.4,0,.2,1)}
+.cx.shown .cx-chest{opacity:0;transform:scale(1.5);pointer-events:none}
+.cx-shk{width:200px;transform-origin:50% 85%}.cx-shk svg{width:100%;filter:drop-shadow(0 0 26px var(--cc));overflow:visible}
+.cx-shk.w1{animation:w1 .26s ease-in-out infinite}.cx-shk.w2{animation:w2 .2s ease-in-out infinite}.cx-shk.w3{animation:w3 .13s ease-in-out infinite}
+@keyframes w1{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes w2{0%,100%{transform:rotate(0) scale(1.04)}25%{transform:rotate(-8deg) scale(1.07)}75%{transform:rotate(8deg) scale(1.07)}}
+@keyframes w3{0%,100%{transform:translateY(0) rotate(0) scale(1.1)}25%{transform:translateY(-4px) rotate(-11deg) scale(1.14)}75%{transform:translateY(-4px) rotate(11deg) scale(1.14)}}
+.cx-shk .lid{transform-box:fill-box;transform-origin:0% 100%;transition:transform .42s cubic-bezier(.2,1.6,.4,1)}
+.cx-shk .cglow{transition:opacity .3s}
+.cx-chest.open .cx-shk{animation:none;transform:scale(1.12)}
+.cx-chest.open .lid{transform:translate(-6px,-20px) rotate(-28deg)}.cx-chest.open .cglow{opacity:.95}
+.cx-flash{position:absolute;left:50%;top:44%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff8 30%,transparent 70%);opacity:0;transform:scale(.2);pointer-events:none}
+.cx-chest.open .cx-flash{animation:flash .7s ease-out forwards}
+@keyframes flash{30%{opacity:1;transform:scale(1.6)}100%{opacity:0;transform:scale(3.2)}}
+.cx-ray{position:absolute;left:50%;top:44%;width:420px;height:420px;margin:-210px 0 0 -210px;background:repeating-conic-gradient(from 0deg,var(--cc) 0 8deg,transparent 8deg 24deg);border-radius:50%;opacity:0;-webkit-mask:radial-gradient(circle,#000 10%,transparent 68%);mask:radial-gradient(circle,#000 10%,transparent 68%);pointer-events:none}
+.cx-chest.open .cx-ray{animation:ray 1.2s ease-out forwards}
+@keyframes ray{0%{opacity:0;transform:rotate(0) scale(.4)}35%{opacity:.7}100%{opacity:0;transform:rotate(40deg) scale(1.2)}}
+.cx-hint{position:absolute;top:100%;margin-top:18px;font-weight:800;color:var(--mu);white-space:nowrap}
+.cx-show{opacity:0;transform:translateY(16px) scale(.97);transition:opacity .45s ease .1s,transform .55s cubic-bezier(.2,.9,.25,1) .1s;pointer-events:none}
+.cx.shown .cx-show{opacity:1;transform:none;pointer-events:auto}
+/* x1 */
+.cx-one{display:flex;flex-direction:column;align-items:center}
+.cx-cat{width:170px;height:180px;position:relative}
+.cx-glow{position:absolute;inset:-34px;border-radius:50%;background:radial-gradient(circle,var(--rc),transparent 66%);opacity:.16;transition:opacity .8s}
+.cx.done .cx-glow{opacity:.55;animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{opacity:.3;transform:scale(1.12)}}
+.cx-art{position:relative;width:100%;height:100%;contain:size layout}.cx-art svg{display:block;width:100%;height:100%;overflow:visible}
+.cat.sil{opacity:.85;animation:silp 1.4s ease-in-out infinite}@keyframes silp{50%{opacity:.5}}
+.cx-name{font-size:22px;font-weight:900;margin-top:2px}
+.cx-val{position:relative;margin:4px 0 10px;display:flex;flex-direction:column;align-items:center}
+.cx-val small{font-size:10.5px;font-weight:800;letter-spacing:1.2px;color:var(--mu)}
+.cx-num{font-size:44px;font-weight:900;line-height:1.05;color:var(--gold);font-variant-numeric:tabular-nums;min-width:3ch}
+.cx-flare{position:absolute;left:50%;top:58%;width:150px;height:80px;margin:-40px 0 0 -75px;border-radius:50%;background:radial-gradient(ellipse,#ffc83d 0%,transparent 70%);opacity:0;pointer-events:none}
+.cx-val.impact .cx-flare{animation:flare .8s ease-out}
+@keyframes flare{25%{opacity:.85;transform:scale(1.3)}100%{opacity:0;transform:scale(1.9)}}
+.cx-genes{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.cx-g{position:relative;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:0 6px;text-align:left;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,var(--rc) 14%,#ffffff0d);border:1px solid color-mix(in srgb,var(--rc) 45%,transparent);opacity:0;transform:translateY(10px) scale(.85);transition:opacity .3s ease,transform .45s cubic-bezier(.2,1.5,.4,1)}
+.cx-g:last-child{grid-column:1/-1}
+.cx-g.on{opacity:1;transform:none}.cx-g.z{border-color:#ffffff14;background:#ffffff08}.cx-g.z b{color:var(--mu)}
+.cx-g .l{font-size:10.5px;color:var(--mu);font-weight:700}.cx-g b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-row:2}
+.cx-g .t{font-size:9.5px;font-weight:900;text-transform:uppercase;color:var(--rc);text-align:right;letter-spacing:.3px}
+.cx-g em{font-style:normal;font-weight:900;color:var(--gold);grid-row:2;text-align:right;font-size:13px}
+.cx-g.hi::after{content:"";position:absolute;inset:-1px;border-radius:12px;box-shadow:0 0 16px var(--rc);opacity:0}
+.cx-g.hi.on::after{animation:gl 1.1s ease-out}
+@keyframes gl{30%{opacity:1}100%{opacity:0}}
+.cx-combo{height:38px;display:grid;place-items:center;margin-top:8px}
+.cx-cb,.cx-nocb{opacity:0;transform:scale(.4);transition:opacity .3s,transform .5s cubic-bezier(.2,1.7,.4,1)}
+.cx-cb{background:linear-gradient(135deg,#FFD84A,#FF6FB5);color:#2a1300;font-weight:900;padding:7px 14px;border-radius:20px;box-shadow:0 0 24px #ffc83d88}.cx-cb small{font-weight:700;opacity:.75}
+.cx-nocb{font-size:12px;color:var(--mu)}
+.cx-combo.on .cx-cb{opacity:1;transform:none}.cx-combo.on .cx-nocb{opacity:.75;transform:none}
+.cx-final{height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.cx-tier{display:inline-block;font-size:16px;font-weight:900;padding:6px 18px;border-radius:14px;text-transform:uppercase;letter-spacing:1px;color:var(--rc);background:color-mix(in srgb,var(--rc) 22%,#0008);border:1.5px solid var(--rc);box-shadow:0 0 22px color-mix(in srgb,var(--rc) 60%,transparent)}
+.cx-final .cx-tier,.cx-final .cx-rate{opacity:0;transform:scale(.3)}
+.cx-final .cx-rate{font-size:12.5px;color:var(--mu);transform:translateY(8px)}
+.cx-final.on .cx-tier{opacity:1;transform:none;transition:opacity .3s,transform .6s cubic-bezier(.2,1.8,.4,1)}
+.cx-final.on .cx-rate{opacity:1;transform:none;transition:opacity .4s .25s,transform .4s .25s}
+.cx-btns{display:flex;gap:8px;width:100%;max-width:340px;margin-top:12px;opacity:0;transform:translateY(12px);transition:opacity .4s .35s,transform .45s cubic-bezier(.2,.9,.25,1) .35s;pointer-events:none}
+.cx-btns>*{flex:1}.cx.done .cx-btns{opacity:1;transform:none;pointer-events:auto}
+/* x5 */
+.cx-h{justify-content:center;margin:0 0 12px}
+.cx-cards{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:8px}
+.cx-card{position:relative;width:calc((100% - 16px)/3);background:var(--card);border:1.5px solid #ffffff1a;border-radius:16px;padding:8px 4px 9px;overflow:hidden;opacity:0;transform:translateY(40px) scale(.6);transition:opacity .3s,transform .5s cubic-bezier(.2,1.4,.4,1),border-color .4s}
+.cx-card::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,var(--rc),transparent 70%);opacity:0;transition:opacity .5s}
+.cx-card.on{opacity:1;transform:none}.cx-card.done{border-color:var(--rc)}.cx-card.done::before{opacity:.26}
+.cx-card .cx-art{height:86px}
+.cx-card .n{position:relative;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx-card .v{position:relative;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:clip}.cx-card .cx-num{font-size:17px;min-width:0}
+.cx-mx{font-weight:900;color:#2a1300;background:var(--gold);border-radius:6px;padding:0 4px;font-size:10px}
+.cx-dots{position:relative;display:flex;justify-content:center;gap:3px;margin:4px 0 5px}
+.cx-dots i{width:7px;height:7px;border-radius:50%;background:var(--rc);opacity:0;transform:scale(0);transition:opacity .25s var(--d),transform .35s cubic-bezier(.2,1.8,.4,1) var(--d)}
+.cx-card.lit .cx-dots i{opacity:1;transform:none}
+.cx-tier.sm{font-size:9.5px;padding:2px 7px;border-radius:8px;letter-spacing:.4px;box-shadow:none;position:relative;opacity:0;transform:scale(.3);transition:opacity .25s,transform .45s cubic-bezier(.2,1.8,.4,1)}
+.cx-card.done .cx-tier.sm{opacity:1;transform:none}
+.cx-best{position:absolute;top:4px;left:50%;z-index:2;font-size:9.5px;font-weight:900;background:var(--gold);color:#3a2300;border-radius:8px;padding:1px 6px;white-space:nowrap;opacity:0;transform:translate(-50%,-6px) scale(.6);transition:opacity .3s,transform .45s cubic-bezier(.2,1.8,.4,1)}
+.cx-many.end .cx-best{opacity:1;transform:translate(-50%,0)}
+.cx-sum{margin-top:14px;font-weight:800;color:var(--mu)}.cx-sum b{color:var(--gold);font-size:18px;font-variant-numeric:tabular-nums}
+.cx-tip{font-size:12px;margin-top:4px;opacity:0;transition:opacity .4s .3s}.cx.done .cx-tip{opacity:1}
+.cx-many .cx-btns{margin:12px auto 0}
+.cx.fast *{transition-duration:.18s!important;transition-delay:0s!important}
+/* Toast */
+#toast{position:fixed;left:50%;top:calc(14px + var(--tg-safe-area-inset-top,0px));transform:translate(-50%,-90px);z-index:99;background:#241a4d;border:1px solid var(--line);padding:11px 18px;border-radius:16px;font-weight:700;box-shadow:0 10px 30px #000a;transition:transform .35s cubic-bezier(.2,1.3,.4,1);max-width:90%;text-align:center}
+#toast.on{transform:translate(-50%,0)}#toast.err{border-color:var(--bad)}#toast.ok{border-color:var(--ok)}
+.lead{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.lead:first-child{border:0}.lead .rk{width:28px;font-weight:900;text-align:center}.lead.me{background:#7c5cff33;border-radius:12px;padding:8px}
+.splash{height:100%;display:grid;place-items:center;text-align:center;padding:30px}.splash .cat{width:150px}
+.load{animation:blink 1.2s infinite}@keyframes blink{50%{opacity:.4}}
+/* Katzen-Animationen */
+.cat .bob{animation:bob 3.2s ease-in-out infinite;transform-origin:100px 200px}@keyframes bob{50%{transform:scale(1.015,.98)}}
+.cat .tail{animation:tail 2.8s ease-in-out infinite;transform-origin:138px 176px}@keyframes tail{50%{transform:rotate(7deg)}}
+.cat .eyes{animation:eb 5s infinite;transform-origin:100px 92px}@keyframes eb{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+.cat .tw{animation:tw 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes tw{50%{opacity:.2;transform:scale(.5)}}
+.cat .spin{animation:spin 24s linear infinite;transform-origin:100px 105px}@keyframes spin{to{transform:rotate(360deg)}}
+.cat-sleep .bob{animation-duration:4.5s}
+input{-webkit-user-select:text;user-select:text;outline:0}input:focus{border-color:var(--pink)!important}
+
+/* ===== Einzigartige Katzen, Hilfe, Handel, Admin ===== */
+.c{text-align:center}
+.col{display:grid;gap:8px}
+.inp{width:100%;padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit;-webkit-user-select:text;user-select:text;outline:none}
+.inp:focus,.ta:focus{border-color:var(--pink)}
+select.inp{appearance:none;-webkit-appearance:none}
+.ta{width:100%;padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit;resize:vertical;-webkit-user-select:text;user-select:text;outline:none}
+.lb{display:block;font-size:12px;font-weight:800;color:var(--mu);margin:12px 2px 5px}
+.hq{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff2;color:var(--gold);font-size:12px;font-weight:900;vertical-align:middle;margin-left:4px;line-height:1}
+.lnk{color:var(--pink);font-weight:800;text-decoration:underline;padding:0}
+.sub{font-size:14px;font-weight:800;margin:16px 2px 8px}
+.rchip.sm{font-size:10px;padding:2px 8px;border-radius:8px;margin:0}
+.btn.danger,.danger{color:var(--bad)}
+.cc{position:relative}
+.genes{display:grid;gap:6px}
+.gene{display:grid;grid-template-columns:88px 1fr auto auto;gap:4px 8px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--card);font-size:13px}
+.gene .gl{color:var(--mu);font-size:11.5px;font-weight:700}
+.gene .gp{font-weight:900;color:var(--gold);font-size:12px}
+.gene .gs{grid-column:2/-1;font-size:11px}
+.rank{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.rank>div{background:var(--card);border-radius:14px;padding:10px;text-align:center}
+.rank b{display:block;font-size:17px;color:var(--gold)}
+.rank span{font-size:11px;color:var(--mu)}
+.help details{background:var(--card);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.help summary{padding:13px 14px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;transition:background-color .2s}.help summary:active{background:#ffffff0d}
+.help summary::-webkit-details-marker{display:none}
+.help summary::after{content:"＋";margin-left:auto;color:var(--mu);transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}
+.help details[open]:not([data-closing]) summary::after{transform:rotate(135deg)}
+.help .hb{padding:0 14px 14px;font-size:13.5px;line-height:1.5;color:#e9e2ff;-webkit-user-select:text;user-select:text}
+.hls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.hl{display:flex;gap:8px;align-items:center;width:100%;font-size:13px}
+.stats4{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.stat b{display:block;font-size:17px}
+.urow{display:flex;gap:8px;align-items:center;padding:10px;border-radius:14px;background:var(--card);margin-bottom:8px}
+.urow.bl{opacity:.6;outline:1px solid var(--bad)}
+.urow .ui{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
+.urow .ua{display:grid;gap:6px}
+button.lead{padding:8px 0}
+
+/* ===== Flüssige Interaktionen ===== */
+.btn.wait,.chip.wait,.opt.wait,.cc.wait{opacity:.7;transform:scale(.97)}
+.cc{transition:transform .18s cubic-bezier(.2,.9,.3,1.3),border-color .3s}
+.stat b,.big,.pill span{font-variant-numeric:tabular-nums}
+.pill{will-change:transform}
+.full-ov{will-change:opacity}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style></head>
+<body><div id="app"></div><div id="modal"></div><div id="game"></div><div id="toast"></div><script type="module">// src/shared.js
+var RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
+var RAR = {
+  common: { name: "Gewöhnlich", color: "#9AA8BC", up: 4 },
+  uncommon: { name: "Ungewöhnlich", color: "#34D399", up: 8 },
+  rare: { name: "Selten", color: "#60A5FA", up: 16 },
+  epic: { name: "Episch", color: "#A78BFA", up: 35 },
+  legendary: { name: "Legendär", color: "#FBBF24", up: 80 },
+  mythic: { name: "Mythisch", color: "#F472B6", up: 200 }
+};
+var TIER_PTS = [1, 3, 8, 20, 60, 200];
+var GENE_W = [100, 38, 14, 4.5, 1.4, 0.35];
+var TIER_MIN = [0, 18, 45, 110, 260, 520];
+var COMBO = [[5, 3], [4, 2], [3, 1.5], [2, 1.2]];
+var G = (name, tier, v = {}) => ({ name, tier, ...v });
+var GENES = {
+  f: { label: "Fell", list: [
+    G("Schneeweiß", 0, { c: "#F4F7FB" }),
+    G("Rußschwarz", 0, { c: "#3A4157" }),
+    G("Karamell", 0, { c: "#F2A33A" }),
+    G("Aschgrau", 0, { c: "#A3AFC2" }),
+    G("Keksbraun", 0, { c: "#D9A66B" }),
+    G("Nebelgrau", 0, { c: "#7C8AA5" }),
+    G("Ingwer", 1, { c: "#F68B3C" }),
+    G("Pfirsich", 1, { c: "#FFC4A3" }),
+    G("Minze", 1, { c: "#A7F0D2" }),
+    G("Rosé", 1, { c: "#FFD6E8" }),
+    G("Butter", 1, { c: "#FFE066" }),
+    G("Waldgrün", 1, { c: "#7CC38F" }),
+    G("Zuckerwatte", 2, { c: "#FFB3E6" }),
+    G("Saphir", 2, { c: "#4C7DF0" }),
+    G("Rubin", 2, { c: "#E5484D" }),
+    G("Mitternacht", 2, { c: "#1F2437" }),
+    G("Lavendel", 2, { c: "#C9BBFF" }),
+    G("Türkis", 2, { c: "#3EC9D6" }),
+    G("Gold", 3, { c: "#F5B93A" }),
+    G("Smaragd", 3, { c: "#34C98B" }),
+    G("Vulkan", 3, { c: "#F25A2A" }),
+    G("Eiskristall", 3, { c: "#BFE9FF" }),
+    G("Galaxie", 4, { c: "#3B2A8F" }),
+    G("Mondsilber", 4, { c: "#DDE6FF" }),
+    G("Nebula", 4, { c: "#4A2FBF" }),
+    G("Kosmos", 5, { c: "#2A0F6B" }),
+    G("Phönixglut", 5, { c: "#FF4D1A" })
+  ] },
+  p: { label: "Muster", list: [
+    G("Einfarbig", 0, { k: "solid" }),
+    G("Tigerstreifen", 0, { k: "stripes" }),
+    G("Tupfen", 1, { k: "spots" }),
+    G("Frack", 1, { k: "tuxedo" }),
+    G("Glückskatze", 2, { k: "calico" }),
+    G("Siam-Maske", 2, { k: "siamese" }),
+    G("Panda", 3, { k: "panda" }),
+    G("Sternenstaub", 3, { k: "stars" }),
+    G("Cyber", 4, { k: "robot" }),
+    G("Kosmisch", 4, { k: "cosmic" }),
+    G("Regenbogen", 5, { k: "rainbow" })
+  ] },
+  m: { label: "Musterfarbe", list: [
+    G("–", 0, { c: null, z: 1 }),
+    G("Braun", 0, { c: "#B5651D" }),
+    G("Grau", 0, { c: "#6B7891" }),
+    G("Schwarz", 0, { c: "#2B3248" }),
+    G("Creme", 0, { c: "#FFE3B0" }),
+    G("Orange", 1, { c: "#F2873A" }),
+    G("Moos", 1, { c: "#3E8E5A" }),
+    G("Rosa", 1, { c: "#FF8DB8" }),
+    G("Honig", 1, { c: "#E0A800" }),
+    G("Blau", 2, { c: "#4C7DF0" }),
+    G("Violett", 2, { c: "#8B5CF6" }),
+    G("Rot", 2, { c: "#D62828" }),
+    G("Türkis", 2, { c: "#0EA5A5" }),
+    G("Gold", 3, { c: "#FFD23F" }),
+    G("Silber", 3, { c: "#E4EAF5" }),
+    G("Perlmutt", 4, { c: "#FFFFFF" }),
+    G("Neonpink", 5, { c: "#FF2EC4" })
+  ] },
+  e: { label: "Augen", list: [
+    G("Blau", 0, { c: "#5BA7F7" }),
+    G("Grün", 0, { c: "#4CAF50" }),
+    G("Bernstein", 0, { c: "#FBBF24" }),
+    G("Braun", 0, { c: "#8B5A2B" }),
+    G("Himmel", 1, { c: "#38BDF8" }),
+    G("Smaragd", 1, { c: "#22C55E" }),
+    G("Honig", 1, { c: "#F59E0B" }),
+    G("Rosa", 1, { c: "#E0527A" }),
+    G("Violett", 2, { c: "#8B5CF6" }),
+    G("Rubinrot", 2, { c: "#EF4444" }),
+    G("Türkis", 2, { c: "#22D3EE" }),
+    G("Zitrone", 2, { c: "#FDE047" }),
+    G("Limette", 2, { c: "#A3E635" }),
+    G("Heterochromie Himmel/Gold", 3, { c: "#38BDF8", c2: "#F59E0B" }),
+    G("Heterochromie Feuer/Eis", 3, { c: "#EF4444", c2: "#38BDF8" }),
+    G("Magenta", 3, { c: "#E11D74" }),
+    G("Sternenblick", 4, { c: "#FF8AD8" }),
+    G("Goldblick", 4, { c: "#FFD700" }),
+    G("Weißfeuer", 5, { c: "#FFFFFF" }),
+    G("Sonne & Mond", 5, { c: "#FFD700", c2: "#6366F1" })
+  ] },
+  a: { label: "Accessoire", list: [
+    G("Keins", 0, { k: "none", z: 1 }),
+    G("Schleife", 1, { k: "bow" }),
+    G("Blüte", 1, { k: "flower" }),
+    G("Schal", 1, { k: "scarf" }),
+    G("Brille", 1, { k: "glasses" }),
+    G("Kopfhörer", 2, { k: "headphones" }),
+    G("Piratenhut", 2, { k: "pirate" }),
+    G("Ninja-Band", 2, { k: "ninja" }),
+    G("Zauberhut", 3, { k: "wizard" }),
+    G("Astro-Helm", 3, { k: "astro" }),
+    G("Ritterhelm", 3, { k: "knight" }),
+    G("Drachenhörner", 3, { k: "horns" }),
+    G("Heiligenschein", 4, { k: "halo" }),
+    G("Krone", 4, { k: "crown" })
+  ] },
+  u: { label: "Aura", list: [
+    G("Keine", 0, { au: 0, z: 1 }),
+    G("Schimmer", 1, { au: 1 }),
+    G("Funkeln", 2, { au: 2 }),
+    G("Sternenregen", 3, { au: 3 }),
+    G("Himmelsring", 4, { au: 4 })
+  ] },
+  c: { label: "Wangen", list: [
+    G("Rosa", 0, { c: "#FF8FB1" }),
+    G("Pfirsich", 0, { c: "#FFB38A" }),
+    G("Natur", 0, { c: "#E9A0A0" }),
+    G("Zartlila", 1, { c: "#C9A3FF" }),
+    G("Minze", 1, { c: "#7ADFC0" }),
+    G("Himmel", 2, { c: "#7CC8FF" }),
+    G("Gold", 2, { c: "#FFD23F" }),
+    G("Neon", 3, { c: "#FF2EC4" }),
+    G("Sternenglanz", 4, { c: "#FFFFFF" })
+  ] }
+};
+var SLOTS = ["f", "p", "m", "e", "a", "u", "c"];
+var genesOf = (key) => {
+  const a = String(key).split(".").map(Number);
+  return Object.fromEntries(SLOTS.map((s, i) => [s, a[i] | 0]));
+};
+var geneTier = (s, i) => (GENES[s].list[i] || GENES[s].list[0]).tier;
+var genePts = (s, i) => {
+  const e = GENES[s].list[i] || GENES[s].list[0];
+  return e.z ? 0 : TIER_PTS[e.tier];
+};
+function comboMult(g) {
+  const n = SLOTS.filter((s) => geneTier(s, g[s]) >= 3).length;
+  for (const [need, m] of COMBO)
+    if (n >= need)
+      return m;
+  return 1;
+}
+var scoreOf = (g) => Math.round(SLOTS.reduce((t, s) => t + genePts(s, g[s]), 0) * comboMult(g));
+var tierOfScore = (sc) => {
+  let t = 0;
+  TIER_MIN.forEach((m, i) => {
+    if (sc >= m)
+      t = i;
+  });
+  return t;
+};
+function rollGenes(luck = 1, rng = Math.random) {
+  const g = {};
+  for (const s of SLOTS) {
+    const list = GENES[s].list;
+    const w = list.map((e) => e.z ? GENE_W[0] * 1.2 : GENE_W[e.tier] * Math.pow(luck, e.tier));
+    let r = rng() * w.reduce((a, b) => a + b, 0), i = 0;
+    for (;i < w.length - 1; i++) {
+      r -= w[i];
+      if (r < 0)
+        break;
+    }
+    g[s] = i;
+  }
+  if (GENES.p.list[g.p].k === "solid")
+    g.m = 0;
+  else if (g.m === 0)
+    g.m = 1 + Math.floor(rng() * 4);
+  return g;
+}
+function catView(g, tier) {
+  const F = GENES.f.list[g.f], P = GENES.p.list[g.p], M = GENES.m.list[g.m], E = GENES.e.list[g.e], A = GENES.a.list[g.a], U = GENES.u.list[g.u], C = GENES.c.list[g.c];
+  return { f: F.c, p: P.k, pc: M.c || undefined, e: E.c, e2: E.c2, a: A.k, au: U.au, ch: C.c, r: RARITIES[tier] };
+}
+function traitsOf(g) {
+  return SLOTS.filter((s) => !GENES[s].list[g[s]].z).map((s) => ({ slot: s, label: GENES[s].label, name: GENES[s].list[g[s]].name, tier: GENES[s].list[g[s]].tier, pts: genePts(s, g[s]) }));
+}
+var NAMES = ["Mochi", "Luna", "Nala", "Simba", "Kiwi", "Momo", "Pixel", "Toffee", "Zimt", "Milo", "Coco", "Leo", "Maja", "Oskar", "Lilo", "Fritz", "Mimi", "Emil", "Bella", "Tiger", "Paula", "Willi", "Findus", "Minka", "Smilla", "Ben", "Lotte", "Rocky", "Nuss", "Funke", "Sterni", "Wuschel", "Cleo", "Ruby", "Mango", "Pünktchen", "Schnurri", "Flocke", "Kasimir", "Sunny", "Jolly", "Bonbon", "Henri", "Tilda", "Pepper", "Muffin", "Karamell", "Blitz", "Nebel", "Aurora", "Orion", "Vega", "Cosmo", "Nova", "Atlas", "Iris", "Echo", "Jazz", "Ziggy", "Ping", "Pong", "Gizmo", "Zorro"];
+var catName = (id) => NAMES[(id * 7919 + 13) % NAMES.length];
+var CHESTS = {
+  wooden: { id: "wooden", name: "Holztruhe", key: "kw", price: 250, color: "#C27B3A", luck: 1 },
+  blue: { id: "blue", name: "Saphirtruhe", key: "kb", price: 900, color: "#3B82F6", luck: 1.5 },
+  epic: { id: "epic", name: "Arkane Truhe", key: "ke", price: 3500, color: "#8B5CF6", luck: 2 },
+  legendary: { id: "legendary", name: "Legendäre Truhe", key: "kl", price: 12000, color: "#F59E0B", luck: 2.8 }
+};
+var CHEST_ODDS = {
+  wooden: [62.9, 31.7, 4.9, 0.5, 0.07, 0],
+  blue: [27.9, 49.2, 17.7, 4.4, 0.8, 0.03],
+  epic: [9, 40.7, 30.1, 15.5, 4.3, 0.4],
+  legendary: [1, 14.2, 27.1, 33.8, 17.5, 6.4]
+};
+var KEY_SHARDS = { kw: 20, kb: 60, ke: 200, kl: 700 };
+var PITY_EPIC = 10;
+var PITY_LEG = 30;
+var FEED_COST = 15;
+var PLAY_COOLDOWN_MS = 15 * 60 * 1000;
+var MAX_LVL = 10;
+var INCOME_CAP_H = 8;
+var DECAY = { food: 4, fun: 3 };
+var EXPEDITIONS = [
+  { h: 1, name: "Spaziergang", icon: "\uD83C\uDF33" },
+  { h: 4, name: "Streifzug", icon: "\uD83C\uDFDE️" },
+  { h: 8, name: "Große Expedition", icon: "\uD83C\uDFD4️" }
+];
+var QUESTS = [
+  { k: "feed", t: "Füttere deine Katzen", n: 3, coins: 150, icon: "\uD83D\uDC1F" },
+  { k: "play", t: "Spiele mit deinen Katzen", n: 3, coins: 150, icon: "\uD83E\uDDF6" },
+  { k: "collect", t: "Sammle Einnahmen ein", n: 2, coins: 200, icon: "\uD83D\uDCB0" },
+  { k: "chest", t: "Öffne eine Truhe", n: 1, coins: 250, icon: "\uD83C\uDF81" },
+  { k: "mg", t: "Spiele ein Minispiel", n: 2, coins: 200, icon: "\uD83C\uDFAE" },
+  { k: "exp", t: "Schicke eine Katze los", n: 1, coins: 200, icon: "\uD83E\uDDED" },
+  { k: "upgrade", t: "Verbessere eine Katze", n: 1, coins: 300, icon: "⬆️" }
+];
+var DAILY = [
+  { coins: 200 },
+  { coins: 300 },
+  { coins: 400, kw: 1 },
+  { coins: 500 },
+  { coins: 700, kb: 1 },
+  { coins: 900 },
+  { coins: 1500, ke: 1, shards: 30 }
+];
+var WHEEL = [
+  { w: 30, coins: 100, l: "100 \uD83E\uDE99" },
+  { w: 25, coins: 300, l: "300 \uD83E\uDE99" },
+  { w: 8, coins: 1000, l: "1000 \uD83E\uDE99" },
+  { w: 15, shards: 10, l: "10 ✨" },
+  { w: 5, shards: 40, l: "40 ✨" },
+  { w: 10, kw: 1, l: "\uD83D\uDDDD️ Holz" },
+  { w: 5, kb: 1, l: "\uD83D\uDDDD️ Blau" },
+  { w: 2, ke: 1, l: "\uD83D\uDDDD️ Episch" }
+];
+var xpForLevel = (l) => (l - 1) * (l - 1) * 50;
+var lvlMult = (l) => 1 + 0.2 * (l - 1);
+var catRate = (score, lvl) => Math.round((score * 1.2 + 6) * lvlMult(lvl));
+var upgradeCost = (tier, lvl) => Math.ceil(RAR[RARITIES[tier]].up * Math.pow(lvl, 1.3));
+var recycleValue = (score) => Math.round(score * 0.35) + 2;
+var moodOf = (food, fun) => Math.round((food + fun) / 2);
+var MARKET_FEE = 0.05;
+
+// src/cat.js
+var hid = (s) => {
+  let h = 5381;
+  for (let i = 0;i < s.length; i++)
+    h = (h << 5) + h + s.charCodeAt(i) | 0;
+  return (h >>> 0).toString(36);
+};
+var shade = (hex, amt) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(v + amt * (amt < 0 ? v : 255 - v))));
+  const r = f(n >> 16), g = f(n >> 8 & 255), b = f(n & 255);
+  return "#" + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
+};
+function catSVG(cat, o = {}) {
+  const mood = o.mood || "happy";
+  const aura = o.aura !== false;
+  const u = "c" + hid(JSON.stringify(cat) + mood + aura);
+  const fur = cat.f, belly = cat.g || shade(cat.f, 0.55), pc = cat.pc || shade(cat.f, -0.35);
+  const dark = shade(cat.f, -0.45), line = "#2B2440";
+  const rar = RAR[cat.r].color;
+  const ri = cat.au != null ? cat.au ? cat.au + 1 : 0 : ["common", "uncommon", "rare", "epic", "legendary", "mythic"].indexOf(cat.r);
+  const p = cat.p;
+  const point = p === "siamese" ? pc : p === "panda" ? "#1F2437" : fur;
+  const furFill = p === "rainbow" ? `url(#${u}rb)` : fur;
+  const bodyFill = p === "rainbow" ? `url(#${u}rb)` : fur;
+  let defs = `
+  <radialGradient id="${u}a" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${rar}" stop-opacity=".55"/><stop offset="1" stop-color="${rar}" stop-opacity="0"/></radialGradient>
+  <radialGradient id="${u}h" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="${u}rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8ADF"/><stop offset=".35" stop-color="#FFE27A"/><stop offset=".7" stop-color="#7AF0B8"/><stop offset="1" stop-color="#7AB8FF"/></linearGradient>
+  <clipPath id="${u}hc"><ellipse cx="100" cy="92" rx="58" ry="49"/></clipPath>
+  <clipPath id="${u}bc"><path d="M58 178C54 134 74 108 100 108s46 26 42 70c0 16-18 22-42 22s-42-6-42-22z"/></clipPath>`;
+  let s = "";
+  if (aura && ri >= 2) {
+    s += `<circle cx="100" cy="105" r="${88 + ri * 2}" fill="url(#${u}a)"/>`;
+    if (ri >= 3) {
+      let sp = "";
+      const n = ri === 3 ? 5 : ri === 4 ? 8 : 12;
+      for (let i = 0;i < n; i++) {
+        const a = i / n * Math.PI * 2 + 0.4, rr = 82 + i % 3 * 7;
+        const x = 100 + Math.cos(a) * rr, y = 105 + Math.sin(a) * rr * 0.9;
+        sp += `<path class="tw" style="animation-delay:${(i * 0.35).toFixed(2)}s" d="M${x} ${y - 6}L${x + 1.6} ${y - 1.6}L${x + 6} ${y}L${x + 1.6} ${y + 1.6}L${x} ${y + 6}L${x - 1.6} ${y + 1.6}L${x - 6} ${y}L${x - 1.6} ${y - 1.6}Z" fill="${i % 2 ? "#fff" : rar}"/>`;
+      }
+      s += sp;
+    }
+    if (ri === 5)
+      s += `<circle class="spin" cx="100" cy="105" r="92" fill="none" stroke="${rar}" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/>`;
+  }
+  s += `<ellipse cx="100" cy="206" rx="52" ry="8" fill="#000" opacity=".25"/>`;
+  const tailCol = p === "siamese" ? point : fur;
+  s += `<g class="tail"><path d="M136 178C180 182 196 140 170 108" fill="none" stroke="${shade(tailCol, -0.18)}" stroke-width="20" stroke-linecap="round"/>
+  <path d="M136 178C180 182 196 140 170 108" fill="none" stroke="${p === "rainbow" ? `url(#${u}rb)` : tailCol}" stroke-width="15" stroke-linecap="round"/>`;
+  if (p === "stripes")
+    s += `<path d="M178 150l9-5M184 134l9-3M172 164l8-6" stroke="${pc}" stroke-width="4" stroke-linecap="round"/>`;
+  if (p === "panda")
+    s += `<path d="M170 108" stroke="#1F2437" stroke-width="15" stroke-linecap="round"/>`;
+  s += `</g>`;
+  s += `<path d="M58 178C54 134 74 108 100 108s46 26 42 70c0 16-18 22-42 22s-42-6-42-22z" fill="${bodyFill}"/>`;
+  s += `<g clip-path="url(#${u}bc)">`;
+  if (p === "stripes")
+    s += `<path d="M58 140q14 2 20 12M58 158q14 0 20 8M142 140q-14 2-20 12M142 158q-14 0-20 8" stroke="${pc}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  if (p === "spots")
+    s += `<circle cx="72" cy="150" r="7" fill="${pc}"/><circle cx="128" cy="144" r="8" fill="${pc}"/><circle cx="120" cy="170" r="5" fill="${pc}"/><circle cx="78" cy="176" r="5" fill="${pc}"/>`;
+  if (p === "calico")
+    s += `<ellipse cx="70" cy="150" rx="16" ry="20" fill="${pc}"/><ellipse cx="132" cy="165" rx="14" ry="16" fill="#3A3347"/>`;
+  if (p === "cosmic" || p === "stars")
+    s += starField(u, 28, cat.pc || "#fff", 100, 150, 46, 46, 2);
+  if (p === "robot")
+    s += `<path d="M62 150h76M100 112v88" stroke="${pc}" stroke-width="2.5" opacity=".7"/><rect x="88" y="138" width="24" height="14" rx="4" fill="${cat.e}" opacity=".9"/>`;
+  s += `<ellipse cx="100" cy="162" rx="26" ry="32" fill="${belly}" opacity="${p === "tuxedo" || p === "panda" ? 1 : 0.9}"/></g>`;
+  const paw = p === "tuxedo" ? "#FFFFFF" : point;
+  s += `<ellipse cx="80" cy="196" rx="15" ry="10" fill="${paw}"/><ellipse cx="120" cy="196" rx="15" ry="10" fill="${paw}"/>`;
+  s += `<path d="M74 196v4M80 197v4M86 196v4M114 196v4M120 197v4M126 196v4" stroke="${shade(paw, -0.25)}" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`;
+  if (p === "robot")
+    s += `<path d="M66 196h28M106 196h28" stroke="${pc}" stroke-width="2" opacity=".6"/>`;
+  const earIn = "#FFA5BF";
+  s += `<path d="M46 82Q36 30 52 22Q62 20 92 46Z" fill="${point}"/><path d="M154 82Q164 30 148 22Q138 20 108 46Z" fill="${point}"/>`;
+  s += `<path d="M56 68Q52 40 58 33Q66 33 82 48Z" fill="${p === "panda" ? "#1F2437" : earIn}" opacity=".95"/><path d="M144 68Q148 40 142 33Q134 33 118 48Z" fill="${p === "panda" ? "#1F2437" : earIn}" opacity=".95"/>`;
+  if (cat.a === "horns")
+    s += `<path d="M66 44Q56 20 70 8Q74 28 82 40Z M134 44Q144 20 130 8Q126 28 118 40Z" fill="#FDE68A" stroke="#C99A2E" stroke-width="2"/>`;
+  if (p === "robot")
+    s += `<path d="M100 44V28" stroke="${pc}" stroke-width="4"/><circle cx="100" cy="24" r="6" fill="${cat.e}"><animate attributeName="opacity" values="1;.3;1" dur="1.6s" repeatCount="indefinite"/></circle>`;
+  s += `<ellipse cx="100" cy="92" rx="58" ry="49" fill="${furFill}"/>`;
+  s += `<g clip-path="url(#${u}hc)">`;
+  if (p === "stripes")
+    s += `<path d="M100 44v16M86 46l3 15M114 46l-3 15M44 96q12-1 18 6M44 112q12-2 18 3M156 96q-12-1-18 6M156 112q-12-2-18 3" stroke="${pc}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  if (p === "spots")
+    s += `<circle cx="64" cy="70" r="9" fill="${pc}"/><circle cx="132" cy="62" r="7" fill="${pc}"/><circle cx="144" cy="96" r="6" fill="${pc}"/><circle cx="92" cy="56" r="4" fill="${pc}"/>`;
+  if (p === "calico")
+    s += `<ellipse cx="64" cy="72" rx="26" ry="24" fill="${pc}"/><ellipse cx="146" cy="70" rx="22" ry="22" fill="#3A3347"/><ellipse cx="100" cy="50" rx="10" ry="8" fill="${pc}"/>`;
+  if (p === "siamese")
+    s += `<ellipse cx="100" cy="106" rx="34" ry="30" fill="${point}" opacity=".85"/><ellipse cx="100" cy="76" rx="14" ry="22" fill="${point}" opacity=".35"/>`;
+  if (p === "cosmic" || p === "stars")
+    s += starField(u, 22, cat.pc || "#fff", 100, 90, 56, 46, 1.6) + (p === "cosmic" ? `<ellipse cx="70" cy="70" rx="30" ry="18" fill="${belly}" opacity=".35"/>` : "");
+  if (p === "robot")
+    s += `<path d="M44 90h26M130 90h26M100 44v18" stroke="${pc}" stroke-width="2.5" opacity=".7"/><rect x="94" y="52" width="12" height="6" rx="2" fill="${pc}" opacity=".6"/>`;
+  if (p === "panda")
+    s += `<ellipse cx="76" cy="94" rx="19" ry="23" fill="#1F2437" transform="rotate(20 76 94)"/><ellipse cx="124" cy="94" rx="19" ry="23" fill="#1F2437" transform="rotate(-20 124 94)"/>`;
+  if (p === "tuxedo")
+    s += `<path d="M100 50Q93 68 91 90H109Q107 68 100 50Z" fill="#fff"/><ellipse cx="100" cy="108" rx="30" ry="22" fill="#fff"/>`;
+  s += `<ellipse cx="100" cy="108" rx="30" ry="22" fill="${p === "panda" ? "#fff" : belly}" opacity="${p === "solid" || p === "robot" ? 0.9 : 0.7}"/>`;
+  s += `</g><ellipse cx="100" cy="92" rx="58" ry="49" fill="url(#${u}h)"/>`;
+  const sleepy = mood === "sleep";
+  const ex = [78, 122];
+  let eyes = "";
+  for (const x of ex) {
+    if (sleepy) {
+      eyes += `<path d="M${x - 11} 94Q${x} 102 ${x + 11} 94" fill="none" stroke="${line}" stroke-width="3.5" stroke-linecap="round"/>`;
+      continue;
+    }
+    if (p === "robot") {
+      eyes += `<rect x="${x - 12}" y="82" width="24" height="22" rx="6" fill="#0B1020"/><rect x="${x - 8}" y="86" width="16" height="14" rx="3" fill="${cat.e}"/><rect x="${x - 6}" y="88" width="5" height="4" rx="1" fill="#fff" opacity=".8"/>`;
+      continue;
+    }
+    const ry = mood === "sad" ? 14 : 16;
+    eyes += `<ellipse cx="${x}" cy="92" rx="13" ry="${ry}" fill="#fff"/>
+      <ellipse cx="${x}" cy="93" rx="10.5" ry="${ry - 2.5}" fill="${x < 100 ? cat.e : cat.e2 || cat.e}"/>
+      <ellipse cx="${x}" cy="93" rx="10.5" ry="${ry - 2.5}" fill="url(#${u}h)" opacity=".5"/>
+      <ellipse cx="${x}" cy="94" rx="4.6" ry="${ry - 6}" fill="${line}"/>
+      <circle cx="${x - 3.8}" cy="86.5" r="4" fill="#fff"/><circle cx="${x + 3.5}" cy="99" r="2" fill="#fff" opacity=".9"/>`;
+    if (mood === "sad")
+      eyes += `<path d="M${x - 14} ${x < 100 ? 76 : 80}L${x + 12} ${x < 100 ? 80 : 76}" stroke="${line}" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+    if (mood === "ok")
+      eyes += `<path d="M${x - 14} 78Q${x} 74 ${x + 14} 78" stroke="${line}" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".4"/>`;
+  }
+  s += `<g class="eyes">${eyes}</g>`;
+  if (p === "panda")
+    s += "";
+  s += `<path d="M94.5 103Q100 100 105.5 103Q103 109.5 100 110.5Q97 109.5 94.5 103Z" fill="#FF7FA3"/>`;
+  const mouth = mood === "happy" ? `M100 110.5V114M100 114Q93 123 85 116M100 114Q107 123 115 116` : mood === "sad" ? `M100 110.5V115M100 115Q94 111 88 117M100 115Q106 111 112 117` : `M100 110.5V114M100 114Q95 119 88 115M100 114Q105 119 112 115`;
+  s += `<path d="${mouth}" fill="none" stroke="${line}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (mood === "happy")
+    s += `<path d="M93 118Q100 128 107 118Q100 121 93 118Z" fill="#FF8FA8" opacity=".9"/>`;
+  const chk = cat.ch || "#FF8FB1";
+  s += `<ellipse cx="60" cy="108" rx="9" ry="6" fill="${chk}" opacity=".55"/><ellipse cx="140" cy="108" rx="9" ry="6" fill="${chk}" opacity=".55"/>`;
+  const wk = p === "tuxedo" || p === "calico" || fur === "#FFFFFF" || fur === "#F4F7FB" ? "#8A93A8" : "#FFFFFF";
+  s += `<g stroke="${wk}" stroke-width="1.8" stroke-linecap="round" opacity=".75"><path d="M52 104L28 98M52 110L26 112M54 116L32 124"/><path d="M148 104L172 98M148 110L174 112M146 116L168 124"/></g>`;
+  s += accessory(cat.a, u, cat);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -18 200 238" class="cat cat-${mood}"><defs>${defs}</defs><g class="bob">${s}</g></svg>`;
+}
+function starField(u, n, color, cx, cy, rx, ry, r) {
+  let o = "";
+  for (let i = 0;i < n; i++) {
+    const a = i * 2.399, d = Math.sqrt((i + 0.5) / n);
+    o += `<circle cx="${(cx + Math.cos(a) * rx * d).toFixed(1)}" cy="${(cy + Math.sin(a) * ry * d).toFixed(1)}" r="${(r * (0.5 + i * 7 % 5 / 6)).toFixed(1)}" fill="${color}" opacity="${(0.55 + i * 3 % 4 / 10).toFixed(2)}"/>`;
+  }
+  return o;
+}
+function accessory(a, u, cat) {
+  switch (a) {
+    case "crown":
+      return `<path d="M64 52L68 22L84 38L100 14L116 38L132 22L136 52Z" fill="#FFD23F" stroke="#C99A00" stroke-width="2.5" stroke-linejoin="round"/><rect x="64" y="48" width="72" height="9" rx="3" fill="#FFB800" stroke="#C99A00" stroke-width="2"/><circle cx="100" cy="30" r="4.5" fill="#EF4444"/><circle cx="76" cy="40" r="3" fill="#38BDF8"/><circle cx="124" cy="40" r="3" fill="#34D399"/>`;
+    case "wizard":
+      return `<path d="M62 54Q100 40 138 54L108 -14Q100 -18 92 -14Z" fill="#5B3FD6" stroke="#3B2799" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="100" cy="54" rx="46" ry="9" fill="#6D4FF0" stroke="#3B2799" stroke-width="2.5"/><path d="M100 14l3 7 7 .6-5.4 4.6 1.8 7.2L100 30l-6.4 3.4 1.8-7.2-5.4-4.6 7-.6z" fill="#FFE066"/><circle cx="116" cy="34" r="2" fill="#FFE066"/>`;
+    case "astro":
+      return `<circle cx="100" cy="92" r="70" fill="#9ED8FF" opacity=".16" stroke="#DCEBFF" stroke-width="5"/><path d="M52 60Q70 36 98 34" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/><rect x="82" y="152" width="36" height="14" rx="6" fill="#DCE4F2" stroke="#9AA8BC" stroke-width="2"/>`;
+    case "pirate":
+      return `<path d="M52 56Q100 -12 148 56Q100 42 52 56Z" fill="#20202E" stroke="#000" stroke-width="2"/><path d="M52 56Q100 40 148 56L142 62Q100 50 58 62Z" fill="#C0392B"/><circle cx="100" cy="30" r="6" fill="#F4F7FB"/><path d="M96 38l8 0M92 32l16 0" stroke="#20202E" stroke-width="1.5"/><path d="M64 86L92 98" stroke="#20202E" stroke-width="3"/>`;
+    case "ninja":
+      return `<path d="M44 62Q100 50 156 62L156 74Q100 62 44 74Z" fill="#E11D48" stroke="#9F1239" stroke-width="2"/><path d="M152 66l20 8-10 2 12 12-18-6z" fill="#E11D48"/><path d="M92 62h16v12H92z" fill="#C8CDD8" stroke="#8A93A8" stroke-width="1.5"/>`;
+    case "knight":
+      return `<path d="M46 76Q44 24 100 18Q156 24 154 76L140 70Q100 56 60 70Z" fill="#C4CCDA" stroke="#7B869B" stroke-width="3" stroke-linejoin="round"/><path d="M100 18Q112 -6 132 4Q112 6 106 22Z" fill="#EF4444"/><path d="M100 22V62" stroke="#7B869B" stroke-width="3"/><rect x="90" y="30" width="20" height="5" rx="2" fill="#7B869B"/>`;
+    case "glasses":
+      return `<g fill="#9ED8FF" fill-opacity=".18" stroke="#2B2440" stroke-width="4"><circle cx="78" cy="92" r="18"/><circle cx="122" cy="92" r="18"/></g><path d="M96 90Q100 86 104 90M60 88L48 82M140 88L152 82" stroke="#2B2440" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    case "bow":
+      return `<g transform="translate(138 48) rotate(18)"><path d="M0 0L-22 -13V13Z M0 0L22 -13V13Z" fill="#FF5C9E" stroke="#C2185B" stroke-width="2" stroke-linejoin="round"/><circle r="6" fill="#FF8DBF" stroke="#C2185B" stroke-width="2"/></g>`;
+    case "halo":
+      return `<ellipse cx="100" cy="22" rx="32" ry="8" fill="none" stroke="#FFE066" stroke-width="6"/><ellipse cx="100" cy="22" rx="32" ry="8" fill="none" stroke="#FFF7C2" stroke-width="2.5"/>`;
+    case "headphones":
+      return `<path d="M44 92C42 26 158 26 156 92" fill="none" stroke="#2B2440" stroke-width="8" stroke-linecap="round"/><rect x="36" y="82" width="18" height="30" rx="8" fill="#6D4FF0" stroke="#2B2440" stroke-width="3"/><rect x="146" y="82" width="18" height="30" rx="8" fill="#6D4FF0" stroke="#2B2440" stroke-width="3"/>`;
+    case "flower":
+      return `<g transform="translate(60 52)">${[0, 72, 144, 216, 288].map((r) => `<ellipse cx="0" cy="-8" rx="6" ry="9" fill="#FF8FB8" transform="rotate(${r})"/>`).join("")}<circle r="5" fill="#FFD23F"/></g>`;
+    case "scarf":
+      return `<path d="M62 142Q100 162 138 142L140 158Q100 176 60 158Z" fill="#E53E3E" stroke="#9B2C2C" stroke-width="2.5" stroke-linejoin="round"/><path d="M118 156L126 186L140 180L134 154Z" fill="#E53E3E" stroke="#9B2C2C" stroke-width="2.5" stroke-linejoin="round"/>`;
+    default:
+      return "";
+  }
+}
+function catSilhouette() {
+  return `<svg viewBox="0 -18 200 238" class="cat sil"><ellipse cx="100" cy="92" rx="58" ry="49" fill="#000" opacity=".45"/><path d="M46 82Q36 30 52 22Q62 20 92 46ZM154 82Q164 30 148 22Q138 20 108 46Z" fill="#000" opacity=".45"/><path d="M58 178C54 134 74 108 100 108s46 26 42 70c0 16-18 22-42 22s-42-6-42-22z" fill="#000" opacity=".45"/><text x="100" y="112" text-anchor="middle" font-size="46" fill="#fff" opacity=".6" font-family="system-ui" font-weight="800">?</text></svg>`;
+}
+function chestSVG(color, open = false) {
+  const hi = shade(color, 0.35), lo = shade(color, -0.35);
+  return `<svg viewBox="0 0 160 140" class="chest"><ellipse cx="80" cy="128" rx="58" ry="8" fill="#000" opacity=".25"/>
+  <rect x="22" y="62" width="116" height="62" rx="9" fill="${color}" stroke="${lo}" stroke-width="3"/>
+  <rect x="22" y="62" width="116" height="16" fill="${lo}" opacity=".25"/>
+  <ellipse class="cglow" cx="80" cy="60" rx="46" ry="12" fill="#FFF3A8" opacity="${open ? 0.9 : 0}"/>
+  <g class="lid"><path d="M22 62Q22 24 80 22Q138 24 138 62Z" fill="${hi}" stroke="${lo}" stroke-width="3" ${open ? 'transform="translate(0 -14) rotate(-6 22 62)"' : ""}/></g>
+  <rect x="64" y="${open ? 52 : 56}" width="32" height="30" rx="6" fill="#FFD23F" stroke="#B7860B" stroke-width="3"/>
+  <circle cx="80" cy="68" r="5" fill="#B7860B"/><rect x="78" y="70" width="4" height="9" rx="2" fill="#B7860B"/>
+  <path d="M40 62V124M120 62V124" stroke="${lo}" stroke-width="5" opacity=".5"/>
+</svg>`;
+}
+
+// src/client.js
+var tg = window.Telegram && window.Telegram.WebApp;
+var DEV = new URLSearchParams(location.search).get("dev");
+var WORKER = "https://catworld.janzen09m.workers.dev";
+var $ = (s) => document.querySelector(s);
+var app = $("#app");
+var S = null;
+var off = 0;
+var tab = "home";
+var flt = -1;
+var sortBy = "score";
+var modal = null;
+var mStack = [];
+var busy = false;
+var top = null;
+var T = { sec: "market", sort: "score", tier: -1, market: null, trades: null };
+var ADM = { stats: null, users: null, q: "", sort: "seen", page: 0, bc: null };
+var apiBase = "";
+var nowS = () => Date.now() + off;
+var fmt = (n) => Math.floor(n).toLocaleString("de-DE");
+var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var hap = (t = "light") => {
+  try {
+    tg && tg.HapticFeedback.impactOccurred(t);
+  } catch (e) {}
+};
+var hapN = (t) => {
+  try {
+    tg && tg.HapticFeedback.notificationOccurred(t);
+  } catch (e) {}
+};
+var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+var ls = { get: (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch (e) {
+    return null;
+  }
+}, set: (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch (e) {}
+} };
+var KEYNAME = { kw: ["Holz", "#C27B3A"], kb: ["Saphir", "#3B82F6"], ke: ["Arkan", "#8B5CF6"], kl: ["Legendär", "#F59E0B"] };
+async function call(base, path, body) {
+  const r = await fetch(base + "/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { "content-type": "application/json", "x-init": tg && tg.initData || "", ...DEV ? { "x-dev": DEV } : {} },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const txt = await r.text();
+  let j;
+  try {
+    j = JSON.parse(txt);
+  } catch (e) {
+    j = null;
+  }
+  return { r, j };
+}
+async function api(path, body) {
+  let res;
+  try {
+    res = await call(apiBase, path, body);
+    if (!res.j && apiBase !== WORKER) {
+      apiBase = WORKER;
+      res = await call(apiBase, path, body);
+    }
+  } catch (e) {
+    if (apiBase !== WORKER) {
+      try {
+        apiBase = WORKER;
+        res = await call(apiBase, path, body);
+      } catch (e2) {
+        res = null;
+      }
+    } else
+      res = null;
+  }
+  if (!res || !res.j) {
+    toast("Keine Verbindung \uD83D\uDCE1 Bitte gleich nochmal versuchen.", "err");
+    throw Object.assign(new Error("Keine Verbindung zum Server."), { net: true });
+  }
+  const { r, j } = res;
+  if (!r.ok) {
+    if (j.err !== "setup")
+      toast(j.err || "Fehler", "err");
+    throw Object.assign(new Error(j.err), { setup: j.err === "setup" });
+  }
+  const st = j.state || (j.now && j.p ? j : null);
+  if (st) {
+    S = st;
+    off = S.now - Date.now();
+  }
+  return j;
+}
+var tt;
+function toast(msg, kind = "") {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "on " + kind;
+  clearTimeout(tt);
+  tt = setTimeout(() => t.className = "", 2800);
+  if (kind === "err")
+    hapN("error");
+}
+var live = (c, k) => Math.max(0, Math.min(100, c[k] - (nowS() - S.now) / 3600000 * DECAY[k]));
+var mood = (c) => moodOf(live(c, "food"), live(c, "fun"));
+var face = (c) => {
+  const m = mood(c);
+  return m >= 60 ? "happy" : m >= 30 ? "ok" : "sad";
+};
+function livePending() {
+  const el = Math.max(0, (nowS() - S.now) / 3600000);
+  const add = S.inc.eff * Math.min(el, S.inc.left);
+  const left = Math.max(0, S.inc.left - el);
+  return { pending: Math.floor(S.inc.pending + add), rate: S.inc.rate, hours: INCOME_CAP_H - left, left };
+}
+var owned = (cid) => S.cats.find((c) => c.cid === cid);
+var viewOf = (c) => catView(genesOf(c.g), c.ti);
+var catArt = (c, o) => catSVG(viewOf(c), o);
+var tierName = (t) => RAR[RARITIES[t]].name;
+var tc = (t) => RAR[RARITIES[t]].color;
+var rc = (t) => `--rc:${tc(t)}`;
+var cd = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}:${String(s % 60).padStart(2, "0")}`;
+};
+var rewardText = (r) => [r.coins && `${fmt(r.coins)} \uD83E\uDE99`, r.shards && `${r.shards} ✨`, ...["kw", "kb", "ke", "kl"].filter((k) => r[k]).map((k) => `${r[k]}× \uD83D\uDDDD️ ${KEYNAME[k][0]}`)].filter(Boolean).join(" · ");
+var questsDone = () => S.quests.filter((q) => {
+  const d = QUESTS.find((x) => x.k === q.k);
+  return q.p >= d.n && !q.claimed;
+}).length;
+var dt = (ms) => new Date(ms).toLocaleDateString("de-DE");
+var ago = (ms) => {
+  const m = Math.floor((Date.now() - ms) / 60000);
+  return m < 1 ? "gerade eben" : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.floor(m / 60)} Std.` : `vor ${Math.floor(m / 1440)} Tg.`;
+};
+var cardOf = (c, extra = "", a = "cat") => `<button class="cc" style="${rc(c.ti)}" data-a="${a}" data-cid="${c.cid}"><div class="art">${catArt(c, { aura: false, mood: c.food != null ? face(c) : "happy" })}</div>
+  ${c.lvl ? `<span class="lvb">Lv ${c.lvl}</span>` : ""}${extra}<div class="n">${catName(c.cid)}</div><div class="r">${tierName(c.ti)} · ${c.s}</div></button>`;
+var RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+var EASE = "cubic-bezier(.2,.9,.25,1)";
+var anim = (el, kf, o) => {
+  if (!el || !el.animate || RM)
+    return { finished: Promise.resolve(), cancel() {} };
+  return el.animate(kf, { easing: EASE, fill: "both", ...o });
+};
+function frag(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  return t.content;
+}
+function patchNode(o, n) {
+  if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) {
+    o.replaceWith(n);
+    return;
+  }
+  if (o.nodeType !== 1) {
+    if (o.nodeValue !== n.nodeValue)
+      o.nodeValue = n.nodeValue;
+    return;
+  }
+  const det = o.nodeName === "DETAILS";
+  for (const a of [...o.attributes])
+    if (!n.hasAttribute(a.name) && !(det && a.name === "open"))
+      o.removeAttribute(a.name);
+  for (const a of [...n.attributes])
+    if (!(det && a.name === "open") && o.getAttribute(a.name) !== a.value)
+      o.setAttribute(a.name, a.value);
+  patchKids(o, n);
+}
+function patchKids(o, n) {
+  const nk = [...n.childNodes];
+  nk.forEach((k, i) => {
+    const ok = o.childNodes[i];
+    if (ok)
+      patchNode(ok, k);
+    else
+      o.appendChild(k);
+  });
+  while (o.childNodes.length > nk.length)
+    o.lastChild.remove();
+}
+var morph = (el, html) => patchKids(el, frag(html));
+var views = { home: viewHome, cats: viewCats, chests: viewChests, trade: viewTrade, adv: viewAdv };
+var shown = {};
+function render() {
+  if (!S)
+    return;
+  morph(app, header() + `<main>${views[tab]()}</main>` + nav());
+  countUp();
+  renderModal();
+  tick();
+}
+function countUp() {
+  document.querySelectorAll("[data-num]").forEach((el) => {
+    const k = el.dataset.num, to = S.p[k], from = shown[k];
+    shown[k] = to;
+    if (from == null || from === to) {
+      el.textContent = fmt(to);
+      return;
+    }
+    const t0 = performance.now(), d = 600;
+    anim(el.parentElement, [{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 420 });
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 3);
+      if (shown[k] !== to)
+        return;
+      el.textContent = fmt(from + (to - from) * e);
+      if (p < 1)
+        requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+function soft(el, y = 8) {
+  anim(el, [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: "none" }], { duration: 260 });
+}
+var scrollMem = {};
+function header() {
+  const lv = S.p.level, a = xpForLevel(lv), b = xpForLevel(lv + 1);
+  return `<div class="top"><button class="avatar" data-a="profile">${esc([...S.p.name][0] || "\uD83D\uDC31")}<b>${lv}</b></button>
+  <div class="who"><div class="nm">${esc(S.p.name)}</div><div class="xp"><i style="width:${Math.min(100, (S.p.xp - a) / (b - a) * 100)}%"></i></div></div>
+  <div class="cur"><div class="pill">\uD83E\uDE99 <span data-num="coins">${fmt(shown.coins ?? S.p.coins)}</span></div><div class="pill">✨ <span data-num="shards">${fmt(shown.shards ?? S.p.shards)}</span></div></div></div>`;
+}
+function nav() {
+  const t = [["home", "\uD83C\uDFE0", "Zimmer"], ["cats", "\uD83D\uDC31", "Katzen"], ["chests", "\uD83C\uDF81", "Truhen"], ["trade", "\uD83E\uDD1D", "Handel"], ["adv", "\uD83E\uDDED", "Mehr"]];
+  const dots = { home: S.p.dailyReady, adv: questsDone() > 0 || S.exp.some((e) => nowS() >= e.start + e.hours * 3600000) || S.p.wheelReady, trade: S.p.inbox > 0, chests: S.p.kw + S.p.kb + S.p.ke + S.p.kl > 0 };
+  return `<nav>${t.map(([k, i, l]) => `<button class="${tab === k ? "on" : ""}" data-a="tab" data-t="${k}"><span class="ic">${i}</span>${l}${dots[k] && tab !== k ? '<span class="dot"></span>' : ""}</button>`).join("")}</nav>`;
+}
+function viewHome() {
+  const team = S.cats.filter((c) => c.team);
+  const w = [0, 175, 150, 128, 106, 92, 82][Math.max(1, team.length)] || 82;
+  const hr = new Date().getHours(), night = hr >= 20 || hr < 7;
+  const L = livePending();
+  const room = `<div class="room ${night ? "night" : ""}"><svg class="deco" viewBox="0 0 400 290" preserveAspectRatio="xMidYMid slice">
+    <rect x="262" y="34" width="96" height="112" rx="12" fill="${night ? "#0e0a33" : "#8fd3ff"}" stroke="#f5e6ff" stroke-width="7"/>
+    ${night ? '<circle cx="320" cy="68" r="15" fill="#fff6c8"/><circle cx="326" cy="63" r="13" fill="#0e0a33"/><circle cx="288" cy="100" r="1.8" fill="#fff"/><circle cx="338" cy="112" r="1.5" fill="#fff"/><circle cx="300" cy="58" r="1.4" fill="#fff"/>' : '<circle cx="332" cy="64" r="15" fill="#ffe66d"/><ellipse cx="292" cy="108" rx="22" ry="9" fill="#fff" opacity=".85"/>'}
+    <path d="M310 34v112M262 90h96" stroke="#f5e6ff" stroke-width="5"/>
+    <rect x="34" y="70" width="84" height="8" rx="3" fill="#b07a4a"/><rect x="42" y="42" width="22" height="28" rx="3" fill="#ff6fb5"/><rect x="68" y="50" width="18" height="20" rx="3" fill="#7c5cff"/><rect x="90" y="46" width="20" height="24" rx="3" fill="#ffc83d"/>
+    <rect x="40" y="140" width="46" height="40" rx="8" fill="#ff8d5c"/><path d="M63 140c-14-20-30-14-26-34 14 4 22 12 26 34zM63 140c12-24 30-18 28-40-16 6-24 18-28 40z" fill="#4fd18b"/>
+    <path d="M150 28q24 14 48 0" fill="none" stroke="#ffffff55" stroke-width="3"/><circle cx="150" cy="28" r="5" fill="#ff6fb5"/><circle cx="174" cy="36" r="5" fill="#ffc83d"/><circle cx="198" cy="28" r="5" fill="#7c5cff"/></svg>
+    <div class="floor"></div><div class="rug"></div>
+    ${team.length ? `<div class="team">${team.map((c) => `<button class="pet" style="flex:0 1 ${w}px;min-width:0;margin:0 ${team.length > 4 ? -6 : 0}px" data-a="pet" data-cid="${c.cid}">${catArt(c, { mood: face(c), aura: false })}<span class="lv">Lv ${c.lvl}</span></button>`).join("")}</div>` : '<div class="empty-room">Du hast noch keine Katze im Team.<br>Öffne den Tab „Katzen“, tippe auf eine Katze und wähle „Ins Team“.</div>'}</div>`;
+  const cap = INCOME_CAP_H;
+  const incCard = `<div class="card"><div class="inc"><div style="flex:1"><div class="mu" style="font-size:12px;font-weight:700">EINNAHMEN · ${fmt(S.inc.eff)} \uD83E\uDE99/Std. <button class="hq" data-a="help" data-s="income">?</button></div>
+    <div class="big">\uD83E\uDE99 <span data-live="pending">${fmt(L.pending)}</span></div></div>
+    <button class="btn gold ${L.pending < 1 ? "off" : ""}" data-a="collect">Einsammeln</button></div>
+    <div class="bar" style="margin-top:10px"><i data-live="incbar" style="width:${L.hours / cap * 100}%"></i></div>
+    <div class="mu" style="font-size:11.5px;margin-top:5px">${L.left > 0 ? `Speicher noch ${cd(L.left * 3600000)} frei` : '<b style="color:var(--gold)">Speicher voll – jetzt einsammeln!</b>'} · fasst ${cap} Std. · Zufriedene Katzen verdienen mehr. Es geht nichts verloren, wenn du Katzen aus dem Team nimmst.</div></div>`;
+  const daily = S.p.dailyReady ? `<button class="card banner full" data-a="daily" style="text-align:left;width:100%"><span class="em">\uD83C\uDF81</span><span style="flex:1"><b>Tagesgeschenk abholen!</b><br><small class="mu">Serie: ${S.p.streak} Tag${S.p.streak === 1 ? "" : "e"} · bleib dran für Schlüssel</small></span><span class="btn sm">Holen</span></button>` : "";
+  const careList = team.length ? `<h2>Teamkatzen <small>${team.length}/${S.p.slots} Plätze</small></h2><div class="card">${team.map(careRow).join("")}</div>` : "";
+  return room + `<div style="height:12px"></div>` + incCard + daily + careList;
+}
+function careRow(c) {
+  const f = live(c, "food"), u = live(c, "fun");
+  const cool = Math.max(0, c.pt + PLAY_COOLDOWN_MS - nowS());
+  return `<div class="care"><button class="av" data-a="cat" data-cid="${c.cid}">${catArt(c, { mood: face(c), aura: false })}</button>
+  <div class="info"><div class="nm">${catName(c.cid)} <span class="tag" style="color:${tc(c.ti)}">Lv ${c.lvl} · Wert ${c.s}</span></div>
+  <div class="bars"><span>\uD83C\uDF56</span><div class="bar f ${f < 25 ? "lo" : ""}"><i style="width:${f}%"></i></div><span>\uD83E\uDDF6</span><div class="bar p ${u < 25 ? "lo" : ""}"><i style="width:${u}%"></i></div></div></div>
+  <div class="acts"><button class="btn sm ${f > 92 ? "off" : ""}" data-a="feed" data-cid="${c.cid}">\uD83D\uDC1F ${FEED_COST}</button><button class="btn sm sec ${cool > 0 ? "off" : ""}" data-a="play" data-cid="${c.cid}">${cool > 0 ? "\uD83D\uDE34 " + cd(cool) : "\uD83E\uDDF6 Spielen"}</button></div></div>`;
+}
+function viewCats() {
+  const sorts = { score: "Wert", lvl: "Level", new: "Neueste" };
+  let list = S.cats.filter((c) => flt < 0 || c.ti === flt);
+  list = [...list].sort((a, b) => sortBy === "lvl" ? b.lvl - a.lvl || b.s - a.s : sortBy === "new" ? b.cid - a.cid : b.s - a.s || a.cid - b.cid);
+  const best = S.cats.reduce((m, c) => Math.max(m, c.ti), 0);
+  const counts = RARITIES.map((_, i) => S.cats.filter((c) => c.ti === i).length);
+  const chips = [[-1, `Alle ${S.cats.length}`]].concat(RARITIES.map((r, i) => [i, `${RAR[r].name} ${counts[i]}`])).filter(([k]) => k < 0 || counts[k] || flt === k).map(([k, n]) => `<button class="chip ${flt === k ? "on" : ""}" data-a="flt" data-f="${k}">${n}</button>`).join("");
+  return `<div class="card prog"><div><div style="font-weight:900;font-size:17px">\uD83D\uDCD6 ${S.cats.length} Katzen</div><div class="mu" style="font-size:12px">Sammlerstärke <b style="color:var(--gold)">${fmt(S.p.power)}</b> <button class="hq" data-a="help" data-s="power">?</button></div></div>
+    <div class="rchip" style="${rc(best)};margin:0">${S.cats.length ? "Beste: " + tierName(best) : "–"}</div></div>
+  <div class="chips">${chips}</div>
+  <div class="chips">${Object.entries(sorts).map(([k, n]) => `<button class="chip ${sortBy === k ? "on" : ""}" data-a="sort" data-k="${k}">↕ ${n}</button>`).join("")}</div>
+  ${list.length ? `<div class="grid">${list.map((c) => cardOf(c, `${c.team ? '<span class="tm">TEAM</span>' : ""}${c.price ? '<span class="cnt">\uD83C\uDFF7️</span>' : ""}${S.exp.some((e) => e.cid === c.cid) ? '<span class="cnt">\uD83E\uDDED</span>' : ""}`)).join("")}</div>` : '<div class="card c mu">Hier ist noch nichts. Öffne eine Truhe im Tab „Truhen“ \uD83C\uDF81</div>'}`;
+}
+function viewChests() {
+  const keys = ["kw", "kb", "ke", "kl"];
+  const cards = Object.values(CHESTS).map((ch) => {
+    const have = S.p[ch.key];
+    const odds = CHEST_ODDS[ch.id].map((v, i) => v >= 0.05 ? `<span style="--c:${RAR[RARITIES[i]].color}">${RAR[RARITIES[i]].name} ${v < 1 ? v.toFixed(1) : Math.round(v)}%</span>` : "").join("");
+    const p5 = Math.round(ch.price * 5 * 0.9);
+    return `<div class="card chest-card" style="--cc:${ch.color}"><div class="ch">${chestSVG(ch.color)}</div><div class="bd">
+      <div class="t">${ch.name}<span class="pill" style="padding:3px 8px">\uD83D\uDDDD️ ${have}</span></div><div class="odds">${odds}</div>
+      <div class="btns"><button class="btn sm ${have < 1 ? "off" : ""}" data-a="chest" data-id="${ch.id}" data-pay="key" data-n="1">\uD83D\uDDDD️ ×1</button>
+      <button class="btn sm ${have < 5 ? "off" : ""}" data-a="chest" data-id="${ch.id}" data-pay="key" data-n="5">\uD83D\uDDDD️ ×5</button>
+      <button class="btn sm gold ${S.p.coins < ch.price ? "off" : ""}" data-a="chest" data-id="${ch.id}" data-pay="coins" data-n="1">\uD83E\uDE99 ${fmt(ch.price)}</button>
+      <button class="btn sm gold ${S.p.coins < p5 ? "off" : ""}" data-a="chest" data-id="${ch.id}" data-pay="coins" data-n="5">\uD83E\uDE99 ×5 ${fmt(p5)}</button></div></div></div>`;
+  }).join("");
+  return `<div class="card c" style="font-size:13px">✨ Jede Katze aus einer Truhe ist <b>einmalig auf der Welt</b>. <button class="hq" data-a="help" data-s="unique">?</button></div>
+  <div class="card pity"><div><b>\uD83C\uDF40 Glücksgarantie</b> – spätestens hier bekommst du etwas Besonderes:</div>
+    <div>Episch+ (ab Saphirtruhe): <b>${S.p.pityE}/${PITY_EPIC}</b><div class="bar p" style="margin-top:4px"><i style="width:${S.p.pityE / PITY_EPIC * 100}%"></i></div></div>
+    <div>Legendär+ (Arkane &amp; Legendäre Truhe): <b>${S.p.pityL}/${PITY_LEG}</b><div class="bar f" style="margin-top:4px"><i style="width:${S.p.pityL / PITY_LEG * 100}%"></i></div></div></div>
+  ${cards}<h2>\uD83D\uDDDD️ Schlüssel-Shop <small>gegen Sternensplitter</small></h2><div class="card">${keys.map((k) => `<div class="q"><span class="em">\uD83D\uDDDD️</span><div class="d"><b style="color:${KEYNAME[k][1]}">${KEYNAME[k][0]}-Schlüssel</b><br><small class="mu">Du hast ${S.p[k]}</small></div><button class="btn sm ${S.p.shards < KEY_SHARDS[k] ? "off" : ""}" data-a="buykey" data-k="${k}">✨ ${KEY_SHARDS[k]}</button></div>`).join("")}</div>`;
+}
+async function loadTrade(force) {
+  try {
+    if (T.sec === "market" && (force || !T.market)) {
+      T.market = await api("market/list", { sort: T.sort, tier: T.tier });
+    } else if (T.sec === "offers") {
+      T.trades = await api("trade/list", {});
+    } else if (T.sec === "players" && (force || !top)) {
+      top = await api("top", {});
+    }
+  } catch (e) {
+    return;
+  }
+  if (tab === "trade") {
+    render();
+    const g = $("main");
+    if (g && g.lastElementChild)
+      soft(g.querySelector(".grid") || g.lastElementChild, 6);
+  }
+}
+function viewTrade() {
+  const seg = [["market", "\uD83C\uDFF7️ Markt"], ["offers", `\uD83D\uDCE8 Angebote${S.p.inbox ? " (" + S.p.inbox + ")" : ""}`], ["players", "\uD83C\uDFC6 Sammler"]].map(([k, n]) => `<button class="chip ${T.sec === k ? "on" : ""}" data-a="tsec" data-k="${k}">${n}</button>`).join("");
+  let body = '<p class="mu c load">Lade …</p>';
+  if (T.sec === "market" && T.market) {
+    const f = [[-1, "Alle"]].concat(RARITIES.map((r, i) => [i, RAR[r].name])).map(([k, n]) => `<button class="chip ${T.tier === k ? "on" : ""}" data-a="mtier" data-k="${k}">${n}</button>`).join("");
+    const s = [["score", "Wert"], ["price", "Preis"], ["new", "Neu"]].map(([k, n]) => `<button class="chip ${T.sort === k ? "on" : ""}" data-a="msort" data-k="${k}">↕ ${n}</button>`).join("");
+    body = `<div class="card c mu" style="font-size:12.5px">Hier verkaufen Spieler ihre einzigartigen Katzen. Gebühr beim Verkauf: ${Math.round(MARKET_FEE * 100)} %. Eigene Katzen bietest du über ihre Detailansicht an. <button class="hq" data-a="help" data-s="trade">?</button></div>
+    <div class="chips">${f}</div><div class="chips">${s}</div>
+    ${T.market.list.length ? `<div class="grid">${T.market.list.map((c) => cardOf(c, `<span class="cnt">\uD83E\uDE99 ${fmt(c.price)}</span>`)).join("")}</div>` : '<div class="card c mu">Keine Angebote in dieser Auswahl.</div>'}
+    <p class="mu c" style="font-size:12px">${T.market.total} Angebote insgesamt</p>`;
+  } else if (T.sec === "offers" && T.trades) {
+    const l = T.trades.list;
+    body = l.length ? l.map((t) => {
+      const pc = (c) => c ? `<div style="width:84px">${cardOf({ ...c }, "", "cat")}</div>` : `<div class="mu c" style="width:84px;font-size:12px">keine Katze</div>`;
+      const who = t.mine ? `an <b>${esc(t.to.name)}</b>` : `von <b>${esc(t.from.name)}</b>`;
+      return `<div class="card"><div style="font-size:13px;margin-bottom:8px">${t.mine ? "\uD83D\uDCE4 Dein Angebot" : "\uD83D\uDCE5 Angebot"} ${who}</div>
+        <div class="row" style="align-items:center;gap:6px;justify-content:center"><div class="c"><small class="mu">${t.mine ? "Du gibst" : "Du bekommst"}</small>${pc(t.give)}</div><div style="font-size:22px">⇄</div><div class="c"><small class="mu">${t.mine ? "Du bekommst" : "Du gibst"}</small>${pc(t.want)}</div></div>
+        ${t.coins ? `<div class="c" style="margin:8px 0;font-weight:800">+ ${fmt(t.coins)} \uD83E\uDE99 ${t.mine ? "zahlst du zusätzlich" : "bekommst du zusätzlich"}</div>` : ""}
+        <div class="row" style="margin-top:10px">${t.mine ? `<button class="btn sec" data-a="tcancel" data-id="${t.id}">Zurückziehen</button>` : `<button class="btn" data-a="taccept" data-id="${t.id}">✔ Annehmen</button><button class="btn sec" data-a="tdecline" data-id="${t.id}">Ablehnen</button>`}</div></div>`;
+    }).join("") : '<div class="card c mu">Keine offenen Angebote. Besuche ein Sammler-Profil, um einen Tausch anzubieten. \uD83E\uDD1D</div>';
+  } else if (T.sec === "players" && top) {
+    body = `<div class="card mu c" style="font-size:12.5px">Tippe auf einen Sammler, um seine Katzen zu sehen und einen Tausch vorzuschlagen.</div><div class="card" style="padding:8px 12px">${top.list.map((r, i) => `<button class="lead ${r.id === S.p.id ? "me" : ""}" data-a="player" data-id="${r.id}" style="width:100%;background:none;border:0;color:inherit;font:inherit"><span class="rk">${["\uD83E\uDD47", "\uD83E\uDD48", "\uD83E\uDD49"][i] || i + 1}</span><b style="flex:1;text-align:left">${esc(r.name)}</b><span class="tag">Lv ${r.level}</span><b>${fmt(r.power)}</b></button>`).join("")}</div>
+    <p class="mu c" style="font-size:12px">Dein Rang: #${top.rank} von ${top.total}</p>`;
+  }
+  return `<h2 style="margin-top:6px">\uD83E\uDD1D Handel</h2><div class="chips">${seg}</div>${body}`;
+}
+function viewAdv() {
+  const nd = S.p.nextDay;
+  const days = DAILY.map((d, i) => {
+    const done = S.p.dailyReady ? i + 1 < nd : i + 1 <= nd, isNow = S.p.dailyReady && i + 1 === nd;
+    return `<div class="day ${done ? "done" : ""} ${isNow ? "now" : ""}"><span>Tag ${i + 1}</span><b>${done ? "✅" : d.ke ? "\uD83D\uDDDD️" : d.kb || d.kw ? "\uD83D\uDD11" : "\uD83E\uDE99"}</b><span>${d.coins}</span></div>`;
+  }).join("");
+  const qs = S.quests.map((q) => {
+    const d = QUESTS.find((x) => x.k === q.k), ok = q.p >= d.n;
+    return `<div class="q"><span class="em">${d.icon}</span><div class="d"><b>${d.t}</b><div class="bar"><i style="width:${q.p / d.n * 100}%"></i></div><small class="mu">${q.p}/${d.n} · ${d.coins} \uD83E\uDE99 + 3 ✨</small></div>
+    ${q.claimed ? '<span class="tag">✅</span>' : `<button class="btn sm ${ok ? "gold" : "off"}" data-a="qclaim" data-k="${q.k}">Holen</button>`}</div>`;
+  }).join("");
+  let slots = "";
+  for (let s = 0;s < 3; s++) {
+    if (s >= S.p.expSlots) {
+      slots += `<div class="card mu c" style="opacity:.6">\uD83D\uDD12 Platz ${s + 1} ab Level ${s === 1 ? 6 : 12}</div>`;
+      continue;
+    }
+    const e = S.exp.find((x) => x.slot === s);
+    if (!e) {
+      slots += `<button class="card full c" data-a="exp-pick" style="padding:18px"><b>➕ Katze auf Expedition schicken</b><br><small class="mu">Bringt Coins, Splitter und manchmal Schlüssel</small></button>`;
+      continue;
+    }
+    const end = e.start + e.hours * 3600000, done = nowS() >= end, ec = owned(e.cid);
+    slots += `<div class="card exp"><div class="av">${ec ? catArt(ec, { mood: done ? "happy" : "sleep", aura: false }) : "\uD83D\uDC31"}</div><div style="flex:1"><b>${catName(e.cid)}</b><br><small class="mu">${EXPEDITIONS.find((x) => x.h === e.hours).name}</small>
+      <div class="bar" style="margin-top:6px"><i data-prog="${e.start}|${e.hours}" style="width:${Math.min(100, (nowS() - e.start) / (end - e.start) * 100)}%"></i></div></div>
+      ${done ? `<button class="btn gold" data-a="exp-claim" data-slot="${s}">Abholen</button>` : `<span class="tag" data-end="${end}">${cd(end - nowS())}</span>`}</div>`;
+  }
+  return `<h2 style="margin-top:6px">\uD83C\uDF81 Tagesbonus <small>Serie: ${S.p.streak}</small></h2><div class="card"><div class="days">${days}</div><button class="btn full ${S.p.dailyReady ? "gold" : "off"}" style="margin-top:12px" data-a="daily">${S.p.dailyReady ? "Heute abholen" : "Morgen wieder da sein ✓"}</button></div>
+  <h2>\uD83D\uDCCB Tagesaufgaben</h2><div class="card">${qs}</div><h2>\uD83E\uDDED Expeditionen <small>${S.exp.length}/${S.p.expSlots}</small></h2>${slots}<h2>\uD83C\uDFAE Spiele</h2>${viewGames()}`;
+}
+function viewGames() {
+  const g = (ico, bg, n, d, a) => `<button class="card game" data-a="${a}"><div class="ico" style="background:${bg}">${ico}</div><div><b>${n}</b><small>${d}</small></div></button>`;
+  return `<div class="card c mu" style="font-size:13px">Belohnungen: noch <b style="color:var(--gold)">${S.p.mgLeft}</b> von 8 Spielen heute</div>
+  ${g("\uD83C\uDFA1", "linear-gradient(135deg,#ff6fb5,#ffc83d)", "Glücksrad", S.p.wheelReady ? "\uD83D\uDD14 Heute ein Gratis-Dreh!" : "Morgen wieder ein Gratis-Dreh", "wheel")}
+  ${g("\uD83D\uDC1F", "linear-gradient(135deg,#3db6ff,#7c5cff)", "Fischfang", `Fang Fische, Milch & Sterne – bis zu 600 \uD83E\uDE99 · Rekord: ${S.p.stats.fishBest || 0}`, "fish")}
+  ${g("\uD83C\uDCCF", "linear-gradient(135deg,#3ddc97,#3db6ff)", "Katzen-Memory", "Finde alle 8 Paare mit wenigen Zügen – bis zu 420 \uD83E\uDE99", "memory")}`;
+}
+function renderModal() {
+  const root = $("#modal");
+  const cur = root.querySelector(".ov:not(.out)");
+  if (!modal) {
+    if (cur)
+      closeSheet(cur);
+    return;
+  }
+  const m = modal, key = m.t + ":" + (m.cid ?? m.id ?? "");
+  const xBtn = m.t !== "reward" && m.t !== "intro" ? '<button class="x" data-a="close" aria-label="Schließen">✕</button>' : "";
+  const inner = xBtn + `<div class="sb">${modalBody(m)}</div>`;
+  if (!cur) {
+    root.querySelectorAll(".ov.out").forEach((o) => o.remove());
+    root.appendChild(frag(`<div class="ov" data-a="ovclose" data-k="${key}"><div class="sheet">${inner}</div></div>`));
+    const ov = root.lastElementChild, sh = ov.firstElementChild;
+    anim(ov, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
+    anim(sh, [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }], { duration: 420 });
+    focusHelp(sh, m);
+    return;
+  }
+  const sh = cur.firstElementChild, h0 = sh.offsetHeight, changed = cur.dataset.k !== key;
+  cur.dataset.k = key;
+  morph(sh, inner);
+  const sb = sh.querySelector(".sb");
+  if (changed) {
+    if (sb) {
+      sb.scrollTop = m.scrollY || 0;
+      [...sb.children].forEach((k) => soft(k, 10));
+    }
+    focusHelp(sh, m);
+  }
+  const h1 = sh.offsetHeight;
+  if (h1 > h0 + 4)
+    anim(sh, [{ transform: `translateY(${h1 - h0}px)` }, { transform: "translateY(0)" }], { duration: 340 });
+}
+function closeSheet(ov) {
+  ov.classList.add("out");
+  const sh = ov.firstElementChild;
+  anim(sh, [{ transform: "translateY(0)" }, { transform: "translateY(100%)" }], { duration: 280, easing: "cubic-bezier(.4,0,.8,.4)" });
+  anim(ov, [{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: "ease-in" }).finished.then(() => ov.remove(), () => ov.remove());
+  if (RM)
+    ov.remove();
+}
+function focusHelp(sh, m) {
+  if (m.t !== "help" || !m.open)
+    return;
+  const sb = sh.querySelector(".sb") || sh;
+  const d = sb.querySelector("details[open]");
+  if (d)
+    sb.scrollTop = Math.max(0, d.offsetTop - 60);
+}
+function navModal(m) {
+  if (modal) {
+    const sb = $("#modal .ov:not(.out) .sb");
+    modal.scrollY = sb ? sb.scrollTop : 0;
+    mStack.push(modal);
+  }
+  modal = m;
+}
+function popModal() {
+  modal = mStack.length ? mStack.pop() : null;
+}
+function resetModal() {
+  modal = null;
+  mStack.length = 0;
+}
+function closeModal() {
+  popModal();
+  renderModal();
+}
+function modalBody(m) {
+  let h = "";
+  if (m.t === "cat")
+    h = catModal(m);
+  else if (m.t === "exppick")
+    h = expPick();
+  else if (m.t === "expdur")
+    h = expDur(m.cid);
+  else if (m.t === "profile")
+    h = profileModal();
+  else if (m.t === "help")
+    h = helpModal(m.open);
+  else if (m.t === "player")
+    h = playerModal(m);
+  else if (m.t === "tradeNew")
+    h = tradeNewModal(m);
+  else if (m.t === "admin")
+    h = adminModal();
+  else if (m.t === "admsg")
+    h = `<h2 style="margin-top:0">✉️ Nachricht an ${esc(m.name)}</h2><textarea id="amt" rows="5" maxlength="3500" placeholder="Deine Nachricht …" class="ta"></textarea><button class="btn full" style="margin-top:10px" data-a="admsgsend" data-id="${m.id}">Senden</button>`;
+  else if (m.t === "adgift")
+    h = `<h2 style="margin-top:0">\uD83C\uDF81 Coins an ${esc(m.name)}</h2><input id="agn" type="number" min="1" max="10000000" inputmode="numeric" class="inp" placeholder="Anzahl Coins" style="width:100%"><textarea id="agt" rows="2" maxlength="500" placeholder="Optionale Nachricht …" class="ta" style="margin-top:8px"></textarea><button class="btn full" style="margin-top:10px" data-a="adgiftsend" data-id="${m.id}">Coins senden</button>`;
+  else if (m.t === "wheel")
+    h = wheelModal();
+  else if (m.t === "reward")
+    h = `<div class="c" style="padding:10px 0"><div style="font-size:54px">${m.icon || "\uD83C\uDF89"}</div><h2 style="justify-content:center">${m.title}</h2><div style="font-size:20px;font-weight:900;margin:6px 0 16px">${m.text}</div><button class="btn full" data-a="close">Super!</button></div>`;
+  else if (m.t === "intro")
+    h = `<div class="c"><div class="hero" style="height:150px;--rc:#FF6FB5">${catSVG(catView(rollGenes(2.5), 3))}</div><h2 style="justify-content:center">Willkommen in Cat World! \uD83D\uDC3E</h2>
+    <div style="text-align:left;display:grid;gap:10px;margin:12px 0 16px"><div class="opt"><span class="em">✨</span><div class="d"><b>Jede Katze ist einmalig</b><small>Ihre Gene gibt es nur ein einziges Mal. Je seltener die Gene, desto wertvoller.</small></div></div>
+    <div class="opt"><span class="em">\uD83D\uDCB0</span><div class="d"><b>Katzen verdienen Coins</b><small>Stelle sie ins Team, auch wenn du weg bist. Sammle regelmäßig ein.</small></div></div>
+    <div class="opt"><span class="em">\uD83E\uDD1D</span><div class="d"><b>Handeln &amp; sammeln</b><small>Verkaufe und tausche Katzen mit anderen Spielern. Hinter dem ❓ im Profil ist alles erklärt.</small></div></div></div><button class="btn full" data-a="close">Los geht’s!</button></div>`;
+  return h;
+}
+function geneRows(g, info) {
+  const traits = traitsOf(g);
+  return traits.map((t) => {
+    const same = info && info.same ? info.same[t.slot] : null;
+    return `<div class="gene"><span class="gl">${t.label}</span><b>${t.name}</b><span class="rchip sm" style="--rc:${tc(t.tier)}">${tierName(t.tier)}</span><span class="gp">+${t.pts}</span>${same != null ? `<small class="mu gs">${same === 1 ? "nur diese Katze" : same + "× auf der Welt"}</small>` : ""}</div>`;
+  }).join("");
+}
+function comboOf(traits) {
+  const n = traits.filter((t) => t.tier >= 3).length;
+  for (const [need, m] of COMBO)
+    if (n >= need)
+      return { n, m };
+  return { n, m: 1 };
+}
+function catModal(m) {
+  const own = owned(m.cid), info = m.info;
+  const c = own || info && info.cat;
+  if (!c)
+    return '<p class="mu c load">Lade Katze …</p>';
+  const g = genesOf(c.g), traits = traitsOf(g), combo = comboOf(traits);
+  const base = traits.reduce((s, t) => s + t.pts, 0);
+  const next = TIER_MIN[c.ti + 1];
+  let rankTxt = "";
+  if (info)
+    rankTxt = `<div class="rank"><div><b>Nr. ${fmt(info.rank)}</b><span>von ${fmt(info.alive)} Katzen</span></div><div><b>Top ${Math.max(1, Math.ceil((info.alive - info.below) / info.alive * 100))} %</b><span>besser als ${Math.floor(info.below / info.alive * 100)} % aller Katzen</span></div></div>`;
+  const hero = `<div class="hero" style="${rc(c.ti)}">${catArt(c, { mood: own ? face(c) : "happy" })}</div>
+  <div class="c"><span class="rchip" style="${rc(c.ti)}">${tierName(c.ti)}</span><h2 style="justify-content:center;margin:8px 0 2px">${catName(c.cid)} <small class="mu">#${c.cid}</small></h2>
+  ${info ? `<div class="mu" style="font-size:12.5px">Besitzer: ${info.owner ? `<button class="lnk" data-a="player" data-id="${info.owner.id}">${esc(info.owner.name)}</button>` : "niemand (verabschiedet)"} · Entdecker: <button class="lnk" data-a="player" data-id="${info.finder.id}">${esc(info.finder.name)}</button> · ${dt(info.cat.born)}</div>` : ""}</div>`;
+  const stats = `<div class="stats"><div class="stat"><b>${c.s}</b><span>Katzenwert <button class="hq" data-a="help" data-s="score">?</button></span></div><div class="stat"><b>${fmt(catRate(c.s, c.lvl))}</b><span>\uD83E\uDE99 pro Std.</span></div><div class="stat"><b>${c.lvl}/${MAX_LVL}</b><span>Level</span></div></div>`;
+  const genes = `<h3 class="sub">\uD83E\uDDEC Gene <small class="mu">(einmalige Kombination)</small></h3><div class="genes">${geneRows(g, info)}</div>
+    <div class="mu c" style="font-size:12px;margin-top:8px">Punkte der Gene: <b>${base}</b>${combo.m > 1 ? ` · ✨ Kombo-Bonus ×${combo.m} (${combo.n} starke Gene)` : combo.n ? ` · ${combo.n} starkes Gen (ab 2 gibt es einen Bonus)` : ""} = Katzenwert <b>${c.s}</b>${next ? ` · nächste Seltenheit ab ${next}` : " · höchste Seltenheit!"}</div>`;
+  if (!own) {
+    const buy = c.price > 0 && info.owner && info.owner.id !== S.p.id;
+    return hero + stats + rankTxt + genes + `<div class="col" style="margin-top:14px">
+      ${buy ? `<button class="btn gold full ${S.p.coins < c.price ? "off" : ""}" data-a="mbuy" data-cid="${c.cid}">\uD83E\uDE99 ${fmt(c.price)} · Kaufen</button>` : ""}
+      ${info.owner && info.owner.id !== S.p.id ? `<button class="btn sec full" data-a="tradeto" data-id="${info.owner.id}" data-want="${c.cid}">\uD83D\uDD04 Tausch anbieten</button>` : ""}</div>`;
+  }
+  const f = live(own, "food"), u = live(own, "fun"), cool = Math.max(0, own.pt + PLAY_COOLDOWN_MS - nowS());
+  const cost = upgradeCost(c.ti, own.lvl), away = S.exp.some((e) => e.cid === c.cid);
+  const sell = own.price ? `<div class="card" style="margin:10px 0 0"><b>\uD83C\uDFF7️ Auf dem Markt: ${fmt(own.price)} \uD83E\uDE99</b><button class="btn sec full" style="margin-top:8px" data-a="mcancel" data-cid="${c.cid}">Vom Markt nehmen</button></div>` : `<div class="row" style="margin-top:8px"><input id="sp" type="number" inputmode="numeric" min="10" placeholder="Preis in \uD83E\uDE99" class="inp" value="${Math.max(10, Math.round(c.s * 12))}"><button class="btn sec" data-a="msell" data-cid="${c.cid}">\uD83C\uDFF7️ Verkaufen</button></div>
+       <div class="mu c" style="font-size:11.5px;margin-top:4px">Du bekommst ${Math.round((1 - MARKET_FEE) * 100)} % des Preises. Für Käufer sichtbar mit allen Genen.</div>`;
+  return hero + stats + rankTxt + `<div class="bars care" style="display:block;border:0;padding:0 2px"><div class="bars" style="display:grid"><span>\uD83C\uDF56</span><div class="bar f ${f < 25 ? "lo" : ""}"><i style="width:${f}%"></i></div><span>\uD83E\uDDF6</span><div class="bar p ${u < 25 ? "lo" : ""}"><i style="width:${u}%"></i></div></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn ${own.team ? "sec" : ""}" data-a="team" data-cid="${c.cid}" data-on="${own.team ? 0 : 1}">${own.team ? "✔ Im Team" : "＋ Ins Team"}</button><button class="btn sec ${away || own.price ? "off" : ""}" data-a="exp-cat" data-cid="${c.cid}">\uD83E\uDDED ${away ? "Unterwegs" : "Expedition"}</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn sm sec ${f > 92 ? "off" : ""}" style="padding:11px" data-a="feed" data-cid="${c.cid}">\uD83D\uDC1F Füttern (${FEED_COST} \uD83E\uDE99)</button><button class="btn sm sec ${cool > 0 ? "off" : ""}" style="padding:11px" data-a="play" data-cid="${c.cid}">${cool > 0 ? "\uD83D\uDE34 Spielt wieder in " + cd(cool) : "\uD83E\uDDF6 Spielen"}</button></div>
+  <button class="btn gold full ${own.lvl >= MAX_LVL || S.p.shards < cost ? "off" : ""}" style="margin-top:8px" data-a="upgrade" data-cid="${c.cid}">${own.lvl >= MAX_LVL ? "Maximales Level \uD83C\uDF1F" : `⬆️ Level ${own.lvl + 1} · ✨ ${cost}`}</button>
+  <p class="mu c" style="font-size:12px;margin:8px 0">Auf Level ${Math.min(MAX_LVL, own.lvl + 1)} verdient sie ${fmt(catRate(c.s, Math.min(MAX_LVL, own.lvl + 1)))} \uD83E\uDE99/Std.</p>
+  ${genes}${sell}
+  <button class="btn sec full danger" style="margin-top:14px" data-a="recycle" data-cid="${c.cid}">\uD83D\uDC4B Verabschieden (+${recycleValue(c.s)} ✨)</button>`;
+}
+function expPick() {
+  const busy = new Set(S.exp.map((e) => e.cid));
+  const list = S.cats.filter((c) => !busy.has(c.cid) && !c.price);
+  return `<h2 style="margin-top:0">Welche Katze soll los?</h2>${list.length ? `<div class="grid">${list.map((o) => cardOf(o, "", "exp-cat")).join("")}</div>` : '<p class="mu">Alle deine Katzen sind schon unterwegs.</p>'}`;
+}
+function expDur(cid) {
+  const o = owned(cid);
+  if (!o)
+    return "";
+  const full = S.exp.length >= S.p.expSlots;
+  return `<div class="hero" style="height:140px;${rc(o.ti)}">${catArt(o, { mood: "happy" })}</div><h2 style="justify-content:center;margin-top:0">${catName(cid)} schicken</h2>${full ? '<p class="mu c">Alle Plätze belegt.</p>' : ""}
+  ${EXPEDITIONS.map((e) => {
+    const c = Math.round(catRate(o.s, o.lvl) * e.h * 2.2), sh = Math.round(e.h * (o.ti + 1) * 0.8), ch = Math.round(Math.min(0.9, 0.06 * e.h + 0.04 * o.ti) * 100);
+    return `<button class="opt ${full ? "off" : ""}" data-a="exp-go" data-cid="${cid}" data-h="${e.h}"><span class="em">${e.icon}</span><span class="d"><b>${e.name} · ${e.h} Std.</b><small>≈ ${fmt(c)} \uD83E\uDE99 · ${sh} ✨ · ${ch}% Schlüssel</small></span></button>`;
+  }).join("")}`;
+}
+function profileModal() {
+  const st = S.p.stats;
+  const best = S.cats.reduce((m, c) => Math.max(m, c.ti), 0);
+  return `<div class="row" style="align-items:center"><h2 style="margin:0;flex:1">\uD83D\uDC64 Profil</h2><button class="btn sm sec" data-a="help" data-s="">❓ Hilfe</button></div>
+  <div class="row" style="margin-top:12px"><input id="nm" value="${esc(S.p.name)}" maxlength="20" class="inp" style="flex:1"><button class="btn sp" data-a="rename">Speichern</button></div>
+  <div class="stats"><div class="stat"><b>${S.cats.length}</b><span>Katzen</span></div><div class="stat"><b>${fmt(S.p.power)}</b><span>Sammlerstärke</span></div><div class="stat"><b>${S.cats.length ? tierName(best) : "–"}</b><span>Beste Seltenheit</span></div></div>
+  <div class="stats"><div class="stat"><b>${st.chests || 0}</b><span>Truhen geöffnet</span></div><div class="stat"><b>${st.sold || 0}/${st.bought || 0}</b><span>Verkauft/Gekauft</span></div><div class="stat"><b>${st.trades || 0}</b><span>Tausche</span></div></div>
+  <button class="opt" data-a="help" data-s=""><span class="em">❓</span><span class="d"><b>So funktioniert Cat World</b><small>Sammlerstärke, Katzenwert, Gene, Seltenheiten, Handel und mehr</small></span></button>
+  <button class="opt" data-a="notif"><span class="em">\uD83D\uDD14</span><span class="d"><b>Erinnerungen</b><small>Der Bot meldet sich, wenn deine Katzen dich vermissen</small></span><b>${S.p.notif ? "AN" : "AUS"}</b></button>
+  ${S.p.admin ? `<button class="opt" data-a="admin"><span class="em">\uD83D\uDEE1️</span><span class="d"><b>Admin-Bereich</b><small>Spieler verwalten, Nachrichten senden</small></span></button>` : ""}
+  <button class="opt" data-a="tab" data-t="trade"><span class="em">\uD83C\uDFC6</span><span class="d"><b>Bestenliste</b><small>Alle Sammler im Tab „Handel“ → Sammler</small></span></button>`;
+}
+function helpModal(open) {
+  const tiers = RARITIES.map((r, i) => `<div class="hl"><span class="rchip sm" style="--rc:${RAR[r].color}">${RAR[r].name}</span> ab Katzenwert <b>${TIER_MIN[i]}</b></div>`).join("");
+  const pts = RARITIES.map((r, i) => `<span class="rchip sm" style="--rc:${RAR[r].color}">${RAR[r].name}: ${TIER_PTS[i]}</span>`).join(" ");
+  const secs = [
+    ["unique", "✨ Jede Katze ist einzigartig", `Es gibt <b>keine Kopien</b>. Jede Katze besteht aus <b>7 Genen</b>: Fell, Muster, Musterfarbe, Augen, Accessoire, Aura und Wangen. Genau diese Kombination gibt es auf der ganzen Welt nur ein einziges Mal. Dazu bekommt jede Katze eine eigene Nummer (#). Wer eine Katze besitzt, hat sie exklusiv. Ein Doppelfund wie bei Sammelkarten ist unmöglich.`],
+    ["score", "\uD83D\uDC8E Katzenwert &amp; Seltenheit", `Jedes Gen hat eine Seltenheit und bringt Punkte:<div class="hls">${pts}</div>Alle Punkte werden addiert. Hat die Katze mehrere <b>starke Gene</b> (Episch oder besser), gibt es einen <b>Kombo-Bonus</b>: ${COMBO.slice().reverse().map(([n, m]) => `ab ${n} starken Genen ×${String(m).replace(".", ",")}`).join(", ")}. Das Ergebnis ist der <b>Katzenwert</b>. Er bestimmt die Seltenheit der ganzen Katze:<div class="hls">${tiers}</div>Eine <b>krasse Katze</b> hat mehrere seltene Gene gleichzeitig, am besten Aura und Fell auf hohem Niveau. In der Katzen-Ansicht siehst du außerdem, wie viele andere Katzen dasselbe Gen haben und auf welchem Platz (Nr.) deine Katze weltweit steht.`],
+    ["power", "\uD83C\uDFC6 Sammlerstärke", `Die Sammlerstärke zeigt, wie stark deine ganze Sammlung ist. Sie ist die Summe der Katzenwerte aller deiner Katzen, wobei höhere Level extra zählen (+10 % pro Level). Je mehr und je wertvollere Katzen du hast, desto höher steigst du in der Bestenliste. Verkaufte oder getauschte Katzen zählen nicht mehr für dich.`],
+    ["income", "\uD83D\uDCB0 Einnahmen &amp; Team", `Nur Katzen im <b>Team</b> verdienen Coins, auch wenn du nicht im Spiel bist. Wie viel, hängt vom Katzenwert, vom Level und von der Laune ab. Die Einnahmen sammeln sich im Speicher (max. ${INCOT()} Std.), danach pausieren sie. Tippe auf „Einsammeln“, bevor er voll ist.<br><b>Nichts geht verloren:</b> Wenn du Katzen aus dem Team nimmst oder austauschst, bleiben schon verdiente Coins im Speicher. Die Zahl der Team-Plätze steigt mit deinem Level.`],
+    ["mood", "\uD83C\uDF56 Laune, Füttern &amp; das \uD83D\uDE34 Symbol", `Jede Katze hat Hunger (\uD83C\uDF56) und Spaß (\uD83E\uDDF6). Beide sinken langsam. Je besser die Laune, desto mehr verdient die Katze (von 50 % bis 100 %). Füttern kostet ${FEED_COST} \uD83E\uDE99. Nach dem <b>Spielen</b> ist die Katze müde und kann erst nach ${PLAY_COOLDOWN_MS / 60000} Minuten wieder spielen. Die Zeit neben \uD83D\uDE34 ist dieser Countdown. Wird die Laune schlecht, sinken nur die künftigen Einnahmen, nie die schon verdienten.`],
+    ["level", "⬆️ Level", `Mit Sternensplittern ✨ kannst du Katzen bis Level ${MAX_LVL} verbessern. Jedes Level erhöht die Einnahmen um 20 % des Grundwerts. Seltene Katzen kosten mehr Splitter. Das Level hängt an der Katze und geht mit ihr zum neuen Besitzer, wenn du sie verkaufst oder tauschst.`],
+    ["chests", "\uD83C\uDF81 Truhen &amp; Glück", `Aus Truhen bekommst du neue, noch nie gesehene Katzen. Bessere Truhen machen seltene Gene wahrscheinlicher. Die Chancen siehst du direkt auf der Truhe. Die <b>Glücksgarantie</b> sorgt dafür, dass du spätestens nach ${PITY_EPIC} Truhen (ab Saphir) etwas Episches und nach ${PITY_LEG} (ab Arkan) etwas Legendäres bekommst. Schlüssel gibt es als Belohnung oder gegen Splitter im Schlüssel-Shop.`],
+    ["trade", "\uD83E\uDD1D Handel &amp; Tausch", `<b>Markt:</b> Biete eine Katze zu deinem Preis an. Wird sie gekauft, bekommst du den Preis minus ${Math.round(MARKET_FEE * 100)} % Gebühr. Käufer sehen alle Gene.<br><b>Tausch:</b> Öffne das Profil eines Sammlers, wähle seine Katze und deine dazu (optional mit Coins als Aufpreis) und sende das Angebot. Er bekommt eine Nachricht im Bot und kann annehmen oder ablehnen. Der Tausch passiert nur, wenn beide Seiten die Katzen noch besitzen.<br>Katzen auf Expedition oder im Marktangebot können nicht getauscht werden.`],
+    ["recycle", "\uD83D\uDC4B Verabschieden", `Eine Katze, die du nicht mehr willst, kannst du verabschieden und bekommst Sternensplitter. Der Wert hängt vom Katzenwert ab. Die Katze verschwindet dann für immer, und ihre einmalige Gen-Kombination wird nie wieder vergeben. Überlege es dir gut: Seltene Katzen kannst du auch verkaufen.`],
+    ["more", "\uD83E\uDDED Expeditionen, Aufgaben &amp; Spiele", `Schicke Katzen auf Expeditionen, sie bringen Coins, Splitter und manchmal Schlüssel. Tagesaufgaben, das Tagesgeschenk (je länger die Serie, desto besser), das Glücksrad und zwei Minispiele geben zusätzliche Belohnungen.`]
+  ];
+  return `<h2 style="margin-top:0">❓ So funktioniert Cat World</h2><div class="help">${secs.map(([k, t, b]) => `<details ${open === k ? "open" : ""}><summary>${t}</summary><div class="hb">${b}</div></details>`).join("")}</div>`;
+}
+function INCOT() {
+  return INCOME_CAP_H;
+}
+function playerModal(m) {
+  const d = m.data;
+  if (!d)
+    return '<p class="mu c load">Lade Sammler …</p>';
+  const p = d.player, me = p.id === S.p.id;
+  return `<h2 style="margin-top:0">\uD83D\uDC64 ${esc(p.name)}</h2>
+  <div class="stats"><div class="stat"><b>${p.level}</b><span>Level</span></div><div class="stat"><b>${fmt(p.power)}</b><span>Sammlerstärke</span></div><div class="stat"><b>${p.count}</b><span>Katzen</span></div></div>
+  <div class="mu c" style="font-size:12px">Dabei seit ${dt(p.created)}</div>
+  ${me ? "" : `<button class="btn full" style="margin:12px 0" data-a="tradeto" data-id="${p.id}">\uD83D\uDD04 Tausch anbieten</button>`}
+  <div class="grid">${d.cats.map((c) => cardOf(c, `${c.price ? `<span class="cnt">\uD83E\uDE99 ${fmt(c.price)}</span>` : ""}${c.away ? '<span class="cnt">\uD83E\uDDED</span>' : ""}`)).join("") || '<p class="mu">Keine Katzen.</p>'}</div>
+  ${p.count > d.cats.length ? `<p class="mu c" style="font-size:12px">Es werden die ${d.cats.length} wertvollsten Katzen gezeigt.</p>` : ""}`;
+}
+function tradeNewModal(m) {
+  const mine = S.cats.filter((c) => !c.price && !S.exp.some((e) => e.cid === c.cid));
+  const opts = (c) => `<option value="${c.cid}">${catName(c.cid)} #${c.cid} · ${tierName(c.ti)} · Wert ${c.s}</option>`;
+  return `<h2 style="margin-top:0">\uD83D\uDD04 Tausch mit ${esc(m.toName)}</h2>
+  <label class="lb">Du gibst</label><select id="tg" class="inp">${mine.map(opts).join("") || '<option value="">keine freie Katze</option>'}</select>
+  <label class="lb">Du möchtest</label><select id="tw" class="inp">${m.cats.map((c) => `<option value="${c.cid}" ${String(c.cid) === String(m.want) ? "selected" : ""}>${catName(c.cid)} #${c.cid} · ${tierName(c.ti)} · Wert ${c.s}</option>`).join("")}</select>
+  <label class="lb">Coins, die du zusätzlich bezahlst (optional)</label><input id="tcn" type="number" inputmode="numeric" min="0" placeholder="0" class="inp">
+  <p class="mu" style="font-size:12px">Ist seine Katze wertvoller als deine, kannst du mit Coins ausgleichen. Er bekommt eine Nachricht im Bot und kann annehmen oder ablehnen.</p>
+  <button class="btn full" data-a="tradesend" data-to="${m.to}">Angebot senden</button>`;
+}
+function adminModal() {
+  const { stats: s, users: u } = ADM;
+  const stat = (n, l) => `<div class="stat"><b>${fmt(n)}</b><span>${l}</span></div>`;
+  const st = s ? `<div class="stats4">${stat(s.users, "Spieler gesamt")}${stat(s.active24, "aktiv (24 Std.)")}${stat(s.active7, "aktiv (7 Tage)")}${stat(s.new24, "neu (24 Std.)")}${stat(s.cats, "Katzen")}${stat(s.coins, "Coins im Umlauf")}${stat(s.market, "Markt-Angebote")}${stat(s.trades, "Tausche")}${stat(s.blocked, "gesperrt")}${stat(s.notif, "mit Bot-Nachricht")}</div>` : '<p class="mu c load">Lade …</p>';
+  const pages = u ? Math.max(1, Math.ceil(u.total / u.per)) : 1;
+  const list = u ? u.list.map((r) => `<div class="urow ${r.blocked ? "bl" : ""}"><div class="ui"><b>${esc(r.name)}</b>${r.username ? ` <small class="mu">@${esc(r.username)}</small>` : ""}${r.blocked ? ' <span class="tag" style="color:var(--bad)">gesperrt</span>' : ""}<br><small class="mu">ID ${r.id} · Lv ${r.level} · ${r.cats} Katzen · ${fmt(r.power)} Stärke · ${fmt(r.coins)} \uD83E\uDE99<br>zuletzt ${ago(r.seen)} · seit ${dt(r.created)}</small></div>
+    <div class="ua"><button class="btn sm sec" data-a="adgiftopen" data-id="${r.id}" data-name="${esc(r.name)}">\uD83C\uDF81</button><button class="btn sm sec" data-a="admsgopen" data-id="${r.id}" data-name="${esc(r.name)}">✉️</button><button class="btn sm sec ${r.blocked ? "" : "danger"}" data-a="adblock" data-id="${r.id}" data-on="${r.blocked ? 0 : 1}">${r.blocked ? "✔ Freigeben" : "⛔ Sperren"}</button></div></div>`).join("") : '<p class="mu c load">Lade Spieler …</p>';
+  const bc = ADM.bc ? `<div class="card" style="margin-top:10px"><b>Rundnachricht läuft</b><div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, (ADM.bc.sent + ADM.bc.failed) / Math.max(1, ADM.bc.total) * 100)}%"></i></div><small class="mu">${ADM.bc.sent} zugestellt · ${ADM.bc.failed} fehlgeschlagen · ${ADM.bc.total} insgesamt${ADM.bc.done ? " · ✅ fertig" : ""}</small></div>` : "";
+  return `<h2 style="margin-top:0">\uD83D\uDEE1️ Admin</h2>${st}
+  <h3 class="sub">\uD83D\uDCE3 Nachricht an alle Spieler</h3><textarea id="bct" rows="4" maxlength="3500" class="ta" placeholder="Text für alle Spieler (wird über den Bot gesendet) …"></textarea>
+  <button class="btn full" style="margin-top:8px" data-a="bcsend">An alle senden${s ? " (" + (s.users - s.blocked) + ")" : ""}</button>${bc}
+  <h3 class="sub">\uD83D\uDC65 Spieler ${u ? `<small class="mu">(${fmt(u.total)})</small>` : ""}</h3>
+  <div class="row"><input id="aq" class="inp" style="flex:1" placeholder="Name, @username oder ID" value="${esc(ADM.q)}"><button class="btn sp" data-a="adsearch">Suchen</button></div>
+  <div class="chips">${[["seen", "Zuletzt aktiv"], ["new", "Neueste"], ["power", "Stärke"], ["coins", "Coins"]].map(([k, n]) => `<button class="chip ${ADM.sort === k ? "on" : ""}" data-a="adsort" data-k="${k}">${n}</button>`).join("")}</div>
+  ${list}<div class="row" style="margin-top:8px;align-items:center"><button class="btn sm sec ${ADM.page < 1 ? "off" : ""}" data-a="adpage" data-d="-1">‹</button><span class="mu c" style="flex:1">Seite ${ADM.page + 1} / ${pages}</span><button class="btn sm sec ${ADM.page + 1 >= pages ? "off" : ""}" data-a="adpage" data-d="1">›</button></div>`;
+}
+async function adminLoad() {
+  try {
+    ADM.stats = await api("admin/stats", {});
+    ADM.users = await api("admin/users", { q: ADM.q, sort: ADM.sort, page: ADM.page });
+  } catch (e) {
+    return;
+  }
+  if (modal && modal.t === "admin") {
+    modal.keep = true;
+    renderModal();
+  }
+}
+async function adminUsers() {
+  try {
+    ADM.users = await api("admin/users", { q: ADM.q, sort: ADM.sort, page: ADM.page });
+  } catch (e) {
+    return;
+  }
+  if (modal && modal.t === "admin") {
+    modal.keep = true;
+    renderModal();
+  }
+}
+function wheelModal() {
+  const n = WHEEL.length, cols = ["#ff6fb5", "#7c5cff", "#3db6ff", "#3ddc97"];
+  const R = 130, seg = WHEEL.map((w, i) => {
+    const a0 = i / n * 2 * Math.PI - Math.PI / 2, a1 = (i + 1) / n * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2;
+    const p = (a) => `${(135 + R * Math.cos(a)).toFixed(1)} ${(135 + R * Math.sin(a)).toFixed(1)}`;
+    return `<path d="M135 135L${p(a0)}A${R} ${R} 0 0 1 ${p(a1)}Z" fill="${cols[i % 4]}" stroke="#fff5" stroke-width="2"/><text transform="translate(${135 + 88 * Math.cos(am)} ${135 + 88 * Math.sin(am)}) rotate(${am * 180 / Math.PI + 90})" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" dy="4">${w.l}</text>`;
+  }).join("");
+  return `<h2 style="margin-top:0;justify-content:center">\uD83C\uDFA1 Glücksrad</h2><div class="wheel"><div class="ptr">\uD83D\uDD3B</div><svg id="wsvg" viewBox="0 0 270 270"><circle cx="135" cy="135" r="133" fill="#fff2"/>${seg}<circle cx="135" cy="135" r="18" fill="#241a4d" stroke="#fff" stroke-width="3"/></svg></div>
+  <button class="btn full ${S.p.wheelReady ? "gold" : "off"}" data-a="spin">${S.p.wheelReady ? "\uD83C\uDFA1 Gratis drehen!" : "Morgen wieder da sein ✓"}</button>`;
+}
+function sparks(x, y, color = "#ffc83d", n = 18, root = document.body) {
+  for (let i = 0;i < n; i++) {
+    const s = document.createElement("i");
+    s.className = "spark";
+    const a = Math.random() * 6.28, d = 40 + Math.random() * 110, z = 5 + Math.random() * 7;
+    s.style.cssText = `left:${x}px;top:${y}px;width:${z}px;height:${z}px;background:${Math.random() < 0.5 ? color : "#fff"};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;z-index:99;position:fixed`;
+    root.appendChild(s);
+    setTimeout(() => s.remove(), 1400);
+  }
+}
+function heart(btn, e) {
+  const b = btn.getBoundingClientRect(), h = document.createElement("div");
+  h.className = "heart";
+  h.textContent = ["\uD83D\uDC96", "\uD83D\uDC97", "✨", "\uD83D\uDC3E"][Math.floor(Math.random() * 4)];
+  h.style.cssText = `position:fixed;left:${(e ? e.clientX : b.left + b.width / 2) - 10}px;top:${(e ? e.clientY : b.top) - 20}px;--dx:${Math.random() * 40 - 20}px`;
+  document.body.appendChild(h);
+  setTimeout(() => h.remove(), 1000);
+}
+var ask = (msg) => new Promise((res) => {
+  try {
+    if (tg && tg.showConfirm)
+      return tg.showConfirm(msg, res);
+  } catch (e) {}
+  res(confirm(msg));
+});
+var openCat = async (cid) => {
+  navModal({ t: "cat", cid });
+  renderModal();
+  hap("soft");
+  try {
+    const info = await api("cat/info", { cid });
+    if (modal && modal.t === "cat" && modal.cid === cid) {
+      modal.info = info;
+      modal.keep = true;
+      renderModal();
+    }
+  } catch (e) {
+    if (!owned(cid))
+      closeModal();
+  }
+};
+var openPlayer = async (id) => {
+  navModal({ t: "player", id });
+  renderModal();
+  try {
+    const data = await api("player", { id });
+    if (modal && modal.t === "player") {
+      modal.data = data;
+      renderModal();
+    }
+  } catch (e) {
+    closeModal();
+  }
+};
+async function act(a, d, e, el) {
+  if (busy)
+    return;
+  busy = true;
+  try {
+    switch (a) {
+      case "gcat":
+        closeGame();
+        busy = false;
+        render();
+        await openCat(Number(d.cid));
+        break;
+      case "tab": {
+        const mn = $("main");
+        if (tab === d.t) {
+          if (mn)
+            mn.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        }
+        if (mn)
+          scrollMem[tab] = mn.scrollTop;
+        const dir = Object.keys(views).indexOf(d.t) > Object.keys(views).indexOf(tab) ? 1 : -1;
+        tab = d.t;
+        top = null;
+        if (modal && d.t === "trade")
+          resetModal();
+        render();
+        hap("soft");
+        const m2 = $("main");
+        m2.scrollTop = scrollMem[tab] || 0;
+        anim(m2, [{ opacity: 0, transform: `translateX(${dir * 18}px)` }, { opacity: 1, transform: "none" }], { duration: 280 });
+        if (tab === "trade") {
+          T.market = null;
+          busy = false;
+          loadTrade(true);
+        }
+        break;
+      }
+      case "flt":
+        flt = Number(d.f);
+        render();
+        soft($(".grid") || $("main .card:last-child"), 6);
+        break;
+      case "sort":
+        sortBy = d.k;
+        render();
+        soft($(".grid"), 6);
+        break;
+      case "cat":
+        busy = false;
+        await openCat(Number(d.cid));
+        break;
+      case "close":
+        closeModal();
+        break;
+      case "ovclose":
+        if (e.target.classList.contains("ov") && !["reward", "intro"].includes(modal && modal.t))
+          closeModal();
+        break;
+      case "pet":
+        heart(el, e);
+        hap("light");
+        break;
+      case "help":
+        navModal({ t: "help", open: d.s || "" });
+        renderModal();
+        break;
+      case "collect": {
+        const r = await api("collect", {});
+        sparks(innerWidth / 2, innerHeight * 0.55, "#ffc83d", 26);
+        hapN("success");
+        toast("\uD83E\uDE99 +" + fmt(r.got) + " eingesammelt", "ok");
+        render();
+        break;
+      }
+      case "feed":
+      case "play": {
+        const r = await api("care", { cid: +d.cid, act: a });
+        hap("light");
+        toast(r.msg, "ok");
+        render();
+        break;
+      }
+      case "team": {
+        const r = await api("team", { cid: +d.cid, on: d.on === "1" });
+        toast(r.msg, "ok");
+        render();
+        break;
+      }
+      case "upgrade": {
+        const r = await api("upgrade", { cid: +d.cid });
+        sparks(innerWidth / 2, innerHeight * 0.3, "#a78bfa", 30);
+        hapN("success");
+        toast(r.msg, "ok");
+        if (modal)
+          modal.keep = true;
+        render();
+        break;
+      }
+      case "recycle": {
+        const c = owned(+d.cid);
+        busy = false;
+        if (!c || !await ask(`${catName(c.cid)} #${c.cid} für immer verabschieden? Diese einmalige Katze verschwindet dann.`))
+          break;
+        busy = true;
+        const r = await api("recycle", { cid: +d.cid });
+        popModal();
+        toast(r.msg, "ok");
+        render();
+        break;
+      }
+      case "msell": {
+        const price = Number($("#sp").value);
+        const r = await api("market/sell", { cid: +d.cid, price });
+        toast(r.msg, "ok");
+        modal.keep = true;
+        render();
+        break;
+      }
+      case "mcancel": {
+        const r = await api("market/cancel", { cid: +d.cid });
+        toast(r.msg, "ok");
+        modal.keep = true;
+        render();
+        break;
+      }
+      case "mbuy": {
+        const c = modal.info && modal.info.cat;
+        busy = false;
+        if (!c || !await ask(`${catName(c.cid)} #${c.cid} für ${fmt(c.price)} \uD83E\uDE99 kaufen?`))
+          break;
+        busy = true;
+        const r = await api("market/buy", { cid: +d.cid });
+        hapN("success");
+        sparks(innerWidth / 2, innerHeight * 0.3, "#ffc83d", 30);
+        popModal();
+        toast(r.msg, "ok");
+        T.market = null;
+        render();
+        loadTrade(true);
+        break;
+      }
+      case "tsec":
+        T.sec = d.k;
+        render();
+        busy = false;
+        await loadTrade(true);
+        break;
+      case "mtier":
+        T.tier = Number(d.k);
+        T.market = null;
+        render();
+        busy = false;
+        loadTrade(true);
+        break;
+      case "msort":
+        T.sort = d.k;
+        T.market = null;
+        render();
+        busy = false;
+        loadTrade(true);
+        break;
+      case "player":
+        busy = false;
+        await openPlayer(Number(d.id));
+        break;
+      case "tradeto": {
+        const id = Number(d.id);
+        busy = false;
+        let data = modal && modal.t === "player" && modal.id === id ? modal.data : null;
+        if (!data)
+          data = await api("player", { id });
+        busy = true;
+        const cats = data.cats.filter((c) => !c.price && !c.away);
+        if (!cats.length) {
+          toast("Dieser Sammler hat gerade keine tauschbaren Katzen.", "err");
+          busy = false;
+          break;
+        }
+        navModal({ t: "tradeNew", to: id, toName: data.player.name, cats, want: d.want || "" });
+        renderModal();
+        break;
+      }
+      case "tradesend": {
+        const give = Number($("#tg").value), want = Number($("#tw").value), coins = Number($("#tcn").value) || 0;
+        if (!give) {
+          toast("Du hast keine freie Katze zum Tauschen.", "err");
+          break;
+        }
+        const r = await api("trade/offer", { to: Number(d.to), give, want, coins });
+        hapN("success");
+        popModal();
+        toast(r.msg, "ok");
+        render();
+        break;
+      }
+      case "taccept": {
+        busy = false;
+        if (!await ask("Diesen Tausch annehmen?"))
+          break;
+        busy = true;
+        const r = await api("trade/accept", { id: +d.id });
+        hapN("success");
+        sparks(innerWidth / 2, innerHeight * 0.4, "#a78bfa", 30);
+        toast(r.msg, "ok");
+        loadTrade(true);
+        render();
+        break;
+      }
+      case "tdecline": {
+        const r = await api("trade/decline", { id: +d.id });
+        toast(r.msg, "ok");
+        loadTrade(true);
+        render();
+        break;
+      }
+      case "tcancel": {
+        const r = await api("trade/cancel", { id: +d.id });
+        toast(r.msg, "ok");
+        loadTrade(true);
+        render();
+        break;
+      }
+      case "buykey": {
+        const r = await api("buykey", { k: d.k });
+        toast("\uD83D\uDDDD️ " + r.msg, "ok");
+        render();
+        break;
+      }
+      case "chest": {
+        busy = false;
+        await openChest(d.id, d.pay, +d.n);
+        break;
+      }
+      case "daily": {
+        const r = await api("daily", {});
+        hapN("success");
+        modal = { t: "reward", icon: "\uD83C\uDF81", title: `Tag ${r.streak} der Serie!`, text: rewardText(r.reward) };
+        render();
+        break;
+      }
+      case "qclaim": {
+        const r = await api("quest/claim", { k: d.k });
+        hapN("success");
+        toast(r.msg, "ok");
+        render();
+        break;
+      }
+      case "exp-pick":
+        modal = { t: "exppick" };
+        renderModal();
+        break;
+      case "exp-cat":
+        navModal({ t: "expdur", cid: +d.cid });
+        renderModal();
+        break;
+      case "exp-go": {
+        const r = await api("exp/start", { cid: +d.cid, h: +d.h });
+        resetModal();
+        toast("\uD83E\uDDED " + r.msg, "ok");
+        if (tab !== "adv") {
+          tab = "adv";
+          render();
+          $("main").scrollTop = 0;
+          soft($("main"));
+        } else
+          render();
+        break;
+      }
+      case "exp-claim": {
+        const r = await api("exp/claim", { slot: +d.slot });
+        hapN("success");
+        modal = { t: "reward", icon: "\uD83E\uDDED", title: "Expedition geschafft!", text: rewardText(r.reward) };
+        render();
+        break;
+      }
+      case "profile":
+        modal = { t: "profile" };
+        renderModal();
+        break;
+      case "rename": {
+        await api("rename", { name: $("#nm").value });
+        toast("Gespeichert ✓", "ok");
+        render();
+        break;
+      }
+      case "notif":
+        await api("notif", { on: !S.p.notif });
+        S.p.notif = !S.p.notif;
+        renderModal();
+        break;
+      case "wheel":
+        modal = { t: "wheel" };
+        renderModal();
+        break;
+      case "spin":
+        await spin();
+        break;
+      case "fish":
+        busy = false;
+        await startGame("fish");
+        break;
+      case "memory":
+        busy = false;
+        await startGame("memory");
+        break;
+      case "admin":
+        navModal({ t: "admin" });
+        ADM.stats = null;
+        ADM.users = null;
+        ADM.page = 0;
+        renderModal();
+        busy = false;
+        await adminLoad();
+        break;
+      case "adsearch":
+        ADM.q = $("#aq").value.trim();
+        ADM.page = 0;
+        busy = false;
+        await adminUsers();
+        break;
+      case "adsort":
+        ADM.sort = d.k;
+        ADM.page = 0;
+        ADM.q = ($("#aq") || { value: ADM.q }).value.trim();
+        busy = false;
+        await adminUsers();
+        break;
+      case "adpage":
+        ADM.page = Math.max(0, ADM.page + Number(d.d));
+        busy = false;
+        await adminUsers();
+        break;
+      case "adblock": {
+        busy = false;
+        if (d.on === "1" && !await ask("Diesen Spieler sperren? Er kann das Spiel nicht mehr nutzen."))
+          break;
+        busy = true;
+        const r = await api("admin/block", { id: +d.id, on: d.on === "1" });
+        toast(r.msg, "ok");
+        busy = false;
+        await adminUsers();
+        break;
+      }
+      case "adgiftopen":
+        navModal({ t: "adgift", id: +d.id, name: d.name });
+        renderModal();
+        break;
+      case "adgiftsend": {
+        const r = await api("admin/gift", { id: +d.id, amount: +$("#agn").value, text: $("#agt").value });
+        toast(r.msg, "ok");
+        popModal();
+        if (!modal || modal.t !== "admin")
+          modal = { t: "admin" };
+        renderModal();
+        busy = false;
+        await adminLoad();
+        break;
+      }
+      case "admsgopen":
+        navModal({ t: "admsg", id: +d.id, name: d.name });
+        renderModal();
+        break;
+      case "admsgsend": {
+        const r = await api("admin/msg", { id: +d.id, text: $("#amt").value });
+        toast(r.msg, "ok");
+        popModal();
+        if (!modal || modal.t !== "admin")
+          modal = { t: "admin" };
+        renderModal();
+        busy = false;
+        await adminLoad();
+        break;
+      }
+      case "bcsend": {
+        const text = ($("#bct").value || "").trim();
+        busy = false;
+        if (text.length < 3) {
+          toast("Bitte eine Nachricht eingeben.", "err");
+          break;
+        }
+        if (!await ask("Diese Nachricht jetzt an ALLE Spieler senden?"))
+          break;
+        busy = true;
+        const st = await api("admin/broadcast/start", { text });
+        ADM.bc = { id: st.id, total: st.total, sent: 0, failed: 0, done: 0 };
+        modal.keep = true;
+        renderModal();
+        while (!ADM.bc.done) {
+          const r = await api("admin/broadcast/step", { id: st.id });
+          ADM.bc = { id: r.id, total: r.total, sent: r.sent, failed: r.failed, done: r.done };
+          if (modal && modal.t === "admin") {
+            modal.keep = true;
+            renderModal();
+          } else
+            break;
+        }
+        hapN("success");
+        toast(`Rundnachricht: ${ADM.bc.sent} zugestellt`, "ok");
+        break;
+      }
+    }
+  } catch (err) {
+    if (err && err.setup)
+      showSetup();
+  }
+  busy = false;
+}
+async function spin() {
+  const r = await api("wheel", {});
+  const svg = $("#wsvg"), n = WHEEL.length;
+  svg.style.transform = `rotate(${360 * 6 - r.idx * 360 / n - 180 / n}deg)`;
+  hap("medium");
+  for (let i = 0;i < 12; i++) {
+    await sleep(330);
+    hap("soft");
+  }
+  await sleep(200);
+  hapN("success");
+  modal = { t: "reward", icon: "\uD83C\uDFA1", title: "Gewonnen!", text: rewardText(r.prize) };
+  render();
+}
+var CX = null;
+var cxWait = (ms) => new Promise((res) => {
+  if (!CX || CX.skip)
+    return res();
+  const t = setTimeout(res, ms);
+  CX.waits.push(() => {
+    clearTimeout(t);
+    res();
+  });
+});
+function cxSkip() {
+  if (!CX || CX.skip || CX.done)
+    return;
+  CX.skip = true;
+  CX.root.classList.add("fast");
+  CX.waits.splice(0).forEach((f) => f());
+}
+function tween(el, from, to, ms) {
+  if (!el)
+    return;
+  if (!CX || CX.skip || ms <= 0) {
+    el.textContent = fmt(to);
+    return;
+  }
+  const t0 = performance.now(), run = CX;
+  const step = (now) => {
+    if (CX !== run)
+      return;
+    if (run.skip) {
+      el.textContent = fmt(to);
+      return;
+    }
+    const p = Math.min(1, (now - t0) / ms), k = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(from + (to - from) * k);
+    if (p < 1)
+      requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+var bump = (el, s = 1.14, ms = 320) => {
+  if (!CX || !CX.skip)
+    anim(el, [{ transform: "scale(1)" }, { transform: `scale(${s})` }, { transform: "scale(1)" }], { duration: ms, fill: "none" });
+};
+var GSLOTS = SLOTS.map((s) => ({ s, label: GENES[s].label }));
+var geneInfo = (g, s) => {
+  const e = GENES[s].list[g[s]];
+  return { name: e.name, tier: e.tier, z: !!e.z, pts: e.z ? 0 : TIER_PTS[e.tier] };
+};
+var partialView = (g, upto) => {
+  const p = {};
+  SLOTS.forEach((s, i) => p[s] = i <= upto ? g[s] : 0);
+  if (upto < SLOTS.indexOf("m") && GENES.p.list[p.p].k !== "solid")
+    p.m = 0;
+  return catView(p, tierOfScore(scoreOf(p)));
+};
+async function openChest(id, pay, n) {
+  let r;
+  busy = true;
+  try {
+    r = await api("chest", { id, pay, n });
+  } catch (e) {
+    busy = false;
+    return;
+  }
+  busy = false;
+  const ch = CHESTS[id], res = r.res, best = res.reduce((m, x) => Math.max(m, x.ti), 0);
+  const ov = openGame(`<div class="open-ov cx" style="--cc:${ch.color};--rc:${tc(best)}">
+    <div class="cx-bg"></div>
+    <button class="cx-skip" data-a="cskip">Überspringen ⏭</button>
+    <div class="cx-stage">
+      <div class="cx-chest"><div class="cx-ray"></div><div class="cx-shk">${chestSVG(ch.color)}</div><div class="cx-flash"></div><div class="cx-hint">${ch.name} wird geöffnet …</div></div>
+      <div class="cx-show">${n === 1 ? cxSingle(res[0]) : cxMulti(res)}</div>
+    </div></div>`);
+  CX = { skip: RM, done: false, waits: [], root: ov };
+  if (RM)
+    ov.classList.add("fast");
+  const run = CX;
+  const box = ov.querySelector(".cx-chest"), shk = ov.querySelector(".cx-shk");
+  for (const [cls, ms, h] of [["w1", 520, "soft"], ["w2", 460, "medium"], ["w3", 420, "heavy"]]) {
+    if (run.skip)
+      break;
+    shk.className = "cx-shk " + cls;
+    hap(h);
+    await cxWait(ms);
+  }
+  if (!run.skip) {
+    box.classList.add("open");
+    hapN("success");
+    await cxWait(380);
+  }
+  if (CX !== run)
+    return;
+  ov.classList.add("shown");
+  setTimeout(() => box.remove(), RM ? 0 : 650);
+  if (n === 1)
+    await cxPlaySingle(ov, res[0], run);
+  else
+    await cxPlayMulti(ov, res, run);
+  if (CX !== run)
+    return;
+  run.done = true;
+  ov.classList.add("done");
+}
+function cxSingle(x) {
+  const g = genesOf(x.g);
+  const genes = GSLOTS.map(({ s, label }) => {
+    const i = geneInfo(g, s);
+    return `<div class="cx-g ${i.z ? "z" : ""} ${i.tier >= 3 && !i.z ? "hi" : ""}" style="--rc:${tc(i.tier)}" data-s="${s}"><span class="l">${label}</span><b>${i.z ? "–" : i.name}</b><span class="t">${i.z ? "keins" : tierName(i.tier)}</span><em>+${i.pts}</em></div>`;
+  }).join("");
+  const combo = comboOf(traitsOf(g));
+  return `<div class="cx-one">
+    <div class="cx-cat"><div class="cx-glow"></div><div class="cx-art">${catSilhouette()}</div></div>
+    <div class="cx-name">${catName(x.cid)} <small class="mu">#${x.cid}</small></div>
+    <div class="cx-val"><small>KATZENWERT</small><b class="cx-num">0</b><i class="cx-flare"></i></div>
+    <div class="cx-genes">${genes}</div>
+    <div class="cx-combo">${combo.m > 1 ? `<span class="cx-cb">✨ Kombo-Bonus ×${String(combo.m).replace(".", ",")} <small>${combo.n} starke Gene</small></span>` : `<span class="cx-nocb">Kein Kombo-Bonus · ab 2 starken Genen (Episch+)</span>`}</div>
+    <div class="cx-final" style="--rc:${tc(x.ti)}"><span class="cx-tier">${tierName(x.ti)}</span><div class="cx-rate">\uD83E\uDE99 ${fmt(catRate(x.s, 1))} pro Std. · \uD83C\uDD95 einmalig auf der Welt</div></div>
+    <div class="cx-btns"><button class="btn sec" data-a="gcat" data-cid="${x.cid}">\uD83E\uDDEC Details</button><button class="btn" data-a="gclose">Weiter</button></div>
+  </div>`;
+}
+async function cxPlaySingle(ov, x, run) {
+  const g = genesOf(x.g), art = ov.querySelector(".cx-art"), num = ov.querySelector(".cx-num"), cat = ov.querySelector(".cx-cat");
+  const combo = comboOf(traitsOf(g));
+  let val = 0;
+  await cxWait(350);
+  for (let i = 0;i < SLOTS.length; i++) {
+    if (run.skip)
+      break;
+    const s = SLOTS[i], info = geneInfo(g, s), row = ov.querySelector(`.cx-g[data-s="${s}"]`);
+    row.classList.add("on");
+    art.innerHTML = catSVG(partialView(g, i), { aura: i >= SLOTS.indexOf("u") });
+    if (i === 0)
+      anim(art, [{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "none" }], { duration: 380 });
+    else
+      bump(cat, 1 + 0.03 + info.tier * 0.015, 300);
+    if (info.pts) {
+      tween(num, val, val + info.pts, 230);
+      val += info.pts;
+      bump(num.parentElement, 1.08 + Math.min(0.12, info.tier * 0.03), 260);
+    }
+    hap(info.tier >= 4 ? "heavy" : info.tier >= 2 ? "medium" : "light");
+    if (info.tier >= 4 && !info.z) {
+      hapN("success");
+      const b = row.getBoundingClientRect();
+      sparks(b.left + b.width / 2, b.top + b.height / 2, tc(info.tier), 14, ov);
+    }
+    await cxWait(info.tier >= 4 && !info.z ? 520 : 250);
+  }
+  if (!run.skip)
+    await cxWait(200);
+  if (combo.m > 1 && !run.skip) {
+    ov.querySelector(".cx-combo").classList.add("on");
+    hap("heavy");
+    await cxWait(420);
+    const v = ov.querySelector(".cx-val");
+    v.classList.add("impact");
+    anim(v, [{ transform: "scale(1)" }, { transform: "scale(1.32)", offset: 0.35 }, { transform: "scale(.94)", offset: 0.7 }, { transform: "scale(1)" }], { duration: 560, fill: "none" });
+    tween(num, val, x.s, 520);
+    hapN("success");
+    const b = v.getBoundingClientRect();
+    sparks(b.left + b.width / 2, b.top + b.height / 2, "#ffc83d", 22, ov);
+    await cxWait(650);
+  }
+  ov.querySelectorAll(".cx-g").forEach((r) => r.classList.add("on"));
+  art.innerHTML = catSVG(catView(g, x.ti));
+  num.textContent = fmt(x.s);
+  if (combo.m > 1)
+    ov.querySelector(".cx-combo").classList.add("on");
+  else
+    ov.querySelector(".cx-combo").classList.add("on", "soft");
+  ov.querySelector(".cx-final").classList.add("on");
+  ov.style.setProperty("--rc", tc(x.ti));
+  if (!run.skip || x.ti >= 3) {
+    hapN("success");
+  }
+  if (x.ti >= 3)
+    for (let i = 0;i < 3; i++)
+      setTimeout(() => {
+        if (CX === run) {
+          const b = cat.getBoundingClientRect();
+          sparks(b.left + b.width / 2, b.top + b.height / 2, tc(x.ti), 26, ov);
+        }
+      }, i * 240);
+  await cxWait(300);
+}
+function cxMulti(res) {
+  const best = res.reduce((m, x, i) => x.s > res[m].s ? i : m, 0), total = res.reduce((t, x) => t + x.s, 0);
+  const cards = res.map((x, i) => {
+    const g = genesOf(x.g), combo = comboOf(traitsOf(g));
+    const dots = SLOTS.map((s, j) => {
+      const k = geneInfo(g, s);
+      return `<i style="--rc:${k.z ? "#ffffff30" : tc(k.tier)};--d:${j * 45}ms" title="${GENES[s].label}: ${k.name}"></i>`;
+    }).join("");
+    return `<button class="cx-card" style="--rc:${tc(x.ti)}" data-a="gcat" data-cid="${x.cid}" data-i="${i}">
+      ${i === best ? '<span class="cx-best">\uD83D\uDC51 Bester Fund</span>' : ""}
+      <div class="cx-art">${catSilhouette()}</div>
+      <div class="n">${catName(x.cid)} <small class="mu">#${x.cid}</small></div>
+      <div class="v"><b class="cx-num">0</b> <small>Wert</small>${combo.m > 1 ? ` <span class="cx-mx">×${String(combo.m).replace(".", ",")}</span>` : ""}</div>
+      <div class="cx-dots">${dots}</div>
+      <span class="cx-tier sm">${tierName(x.ti)}</span>
+    </button>`;
+  }).join("");
+  return `<div class="cx-many"><h2 class="cx-h">Deine Beute</h2><div class="cx-cards">${cards}</div>
+    <div class="cx-sum">Gesamtwert <b class="cx-total">0</b> · ${fmt(res.reduce((t, x) => t + catRate(x.s, 1), 0))} \uD83E\uDE99/Std.</div>
+    <p class="mu c cx-tip">Tippe auf eine Katze, um alle Gene zu sehen.</p>
+    <div class="cx-btns"><button class="btn full" data-a="gclose">Weiter</button></div></div>`;
+}
+async function cxPlayMulti(ov, res, run) {
+  const cards = [...ov.querySelectorAll(".cx-card")], tot = ov.querySelector(".cx-total");
+  let total = 0;
+  await cxWait(250);
+  for (let i = 0;i < res.length; i++) {
+    if (run.skip)
+      break;
+    const x = res[i], el = cards[i];
+    el.classList.add("on");
+    hap("light");
+    await cxWait(180);
+    if (run.skip)
+      break;
+    const art = el.querySelector(".cx-art");
+    art.innerHTML = catSVG(catView(genesOf(x.g), x.ti), { aura: false });
+    anim(art, [{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], { duration: 360 });
+    el.classList.add("lit");
+    tween(el.querySelector(".cx-num"), 0, x.s, 520);
+    tween(tot, total, total + x.s, 520);
+    total += x.s;
+    await cxWait(560);
+    el.classList.add("done");
+    bump(el, 1.06 + x.ti * 0.012, 320);
+    hap(x.ti >= 4 ? "heavy" : x.ti >= 2 ? "medium" : "light");
+    if (x.ti >= 3) {
+      const b = el.getBoundingClientRect();
+      sparks(b.left + b.width / 2, b.top + b.height / 2, tc(x.ti), 18, ov);
+    }
+    await cxWait(x.ti >= 3 ? 420 : 240);
+  }
+  cards.forEach((el, i) => {
+    if (!el.classList.contains("done"))
+      el.querySelector(".cx-art").innerHTML = catSVG(catView(genesOf(res[i].g), res[i].ti), { aura: false });
+    el.classList.add("on", "lit", "done");
+    el.querySelector(".cx-num").textContent = fmt(res[i].s);
+  });
+  tot.textContent = fmt(res.reduce((t, x) => t + x.s, 0));
+  ov.querySelector(".cx-many").classList.add("end");
+  const best = res.reduce((m, x) => Math.max(m, x.ti), 0);
+  hapN("success");
+  if (best >= 3)
+    for (let i = 0;i < 3; i++)
+      setTimeout(() => {
+        if (CX === run)
+          sparks(innerWidth / 2, innerHeight * 0.4, tc(best), 24, ov);
+      }, i * 240);
+}
+function gameShell(title, inner) {
+  openGame(`<div class="full-ov"><div class="hud"><span>${title}</span><span id="hs"></span><button class="btn sm sec sp" data-a="gclose">✕</button></div>${inner}</div>`);
+}
+async function startGame(g) {
+  let st;
+  try {
+    st = await api("mg/start", { g });
+  } catch (e) {
+    return;
+  }
+  if (st.left < 1)
+    toast("Heute keine Belohnung mehr – nur zum Spaß!");
+  if (g === "fish")
+    playFish(st.tok);
+  else
+    playMemory(st.tok);
+}
+async function finishGame(tok, score, label) {
+  let r;
+  try {
+    r = await api("mg/finish", { tok, score });
+  } catch (e) {
+    closeGame();
+    render();
+    return;
+  }
+  hapN("success");
+  closeGame();
+  modal = { t: "reward", icon: label, title: r.rewarded ? "Geschafft!" : "Gut gespielt!", text: r.rewarded ? rewardText({ coins: r.coins, shards: r.shards }) : "Heute keine Belohnungen mehr" };
+  render();
+}
+function playFish(tok) {
+  const team = S.cats.find((c) => c.team) || S.cats[0];
+  const img = new Image;
+  const fv = team ? catArt(team, { aura: false }) : catSVG(catView(rollGenes(1), 0), { aura: false });
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(fv.replace("<svg ", '<svg width="200" height="238" '));
+  gameShell("\uD83D\uDC1F Fischfang", '<canvas id="cv"></canvas>');
+  const cv = $("#cv"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+  const W = cv.width = cv.clientWidth * dpr, H = cv.height = cv.clientHeight * dpr;
+  const kinds = [{ e: "\uD83D\uDC1F", v: 1, w: 58 }, { e: "\uD83E\uDD5B", v: 2, w: 16 }, { e: "⭐", v: 5, w: 8 }, { e: "\uD83D\uDD77️", v: -3, w: 18 }];
+  const catW = 92 * dpr, catH = 110 * dpr;
+  let x = W / 2, score = 0, items = [], t0 = performance.now(), last = t0, spawn = 0, over = false;
+  const move = (ev) => {
+    const r = cv.getBoundingClientRect();
+    x = Math.max(catW / 2, Math.min(W - catW / 2, (ev.clientX - r.left) * dpr));
+  };
+  cv.onpointermove = move;
+  cv.onpointerdown = move;
+  const DUR = 30000;
+  function loop(now) {
+    if (over || !$("#cv"))
+      return;
+    const dt = Math.min(50, now - last);
+    last = now;
+    const el = now - t0;
+    spawn -= dt;
+    if (spawn <= 0) {
+      spawn = Math.max(260, 640 - el / 80);
+      let r = Math.random() * 100, k = kinds[0];
+      for (const q of kinds) {
+        if ((r -= q.w) < 0) {
+          k = q;
+          break;
+        }
+      }
+      items.push({ ...k, x: (30 + Math.random() * (W / dpr - 60)) * dpr, y: -30, vy: (150 + Math.random() * 90 + el / 140) * dpr, rot: Math.random() * 6 });
+    }
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#ffffff10";
+    for (let i = 0;i < 14; i++)
+      ctx.fillRect(i * 97 % (W / dpr) * dpr, (i * 53 + el / 20) % (H / dpr) * dpr, 2 * dpr, 2 * dpr);
+    const cy = H - catH - 10 * dpr;
+    ctx.fillStyle = "#fff";
+    ctx.font = `${30 * dpr}px serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const it of items) {
+      it.y += it.vy * dt / 1000;
+      ctx.fillText(it.e, it.x, it.y);
+      if (it.y > cy + 10 * dpr && it.y < cy + catH * 0.7 && Math.abs(it.x - x) < catW * 0.45) {
+        it.hit = true;
+        score = Math.max(0, score + it.v);
+        if (it.v > 0)
+          hap("light");
+        else
+          hapN("warning");
+      }
+    }
+    items = items.filter((i) => !i.hit && i.y < H + 40);
+    if (img.complete)
+      ctx.drawImage(img, x - catW / 2, cy, catW, catH);
+    $("#hs").textContent = `⭐ ${score}   ⏱ ${Math.max(0, Math.ceil((DUR - el) / 1000))}`;
+    if (el >= DUR) {
+      over = true;
+      finishGame(tok, score, "\uD83D\uDC1F");
+      return;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+function playMemory(tok) {
+  const pool = Array.from({ length: 8 }, (_, i) => {
+    const t = [0, 1, 2, 3][i % 4];
+    const g = rollGenes(1 + i * 0.3);
+    return { id: i, v: catView(g, t) };
+  });
+  const deck = [...pool, ...pool].sort(() => Math.random() - 0.5);
+  let up = [], moves = 0, matched = 0, lock = false;
+  gameShell("\uD83C\uDCCF Memory", `<div class="mem">${deck.map((k, i) => `<div class="mc" data-i="${i}"><div><span class="b">\uD83D\uDC3E</span><span class="f">${catSVG(k.v, { aura: false })}</span></div></div>`).join("")}</div>`);
+  const hs = $("#hs");
+  hs.textContent = "Züge: 0";
+  document.querySelectorAll(".mc").forEach((c) => c.onclick = async () => {
+    const i = +c.dataset.i;
+    if (lock || c.classList.contains("up") || c.classList.contains("ok"))
+      return;
+    c.classList.add("up");
+    hap("light");
+    up.push(i);
+    if (up.length === 2) {
+      moves++;
+      hs.textContent = "Züge: " + moves;
+      lock = true;
+      const [a, b] = up;
+      up = [];
+      const ca = document.querySelector(`.mc[data-i="${a}"]`), cb = document.querySelector(`.mc[data-i="${b}"]`);
+      await sleep(deck[a].id === deck[b].id ? 350 : 800);
+      if (deck[a].id === deck[b].id) {
+        ca.classList.add("ok");
+        cb.classList.add("ok");
+        hapN("success");
+        matched++;
+      } else {
+        ca.classList.remove("up");
+        cb.classList.remove("up");
+      }
+      lock = false;
+      if (matched === 8) {
+        await sleep(500);
+        finishGame(tok, moves, "\uD83C\uDCCF");
+      }
+    }
+  });
+}
+function showSetup() {
+  app.innerHTML = `<div class="splash"><div><div style="font-size:60px">\uD83D\uDEE0️</div><h2 style="justify-content:center">Bot wird eingerichtet</h2><p class="mu">Der Server ist online, aber das Bot-Token fehlt noch.<br>Bitte später noch einmal öffnen.</p></div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-a]");
+  if (!el)
+    return;
+  if (el.dataset.a === "gclose") {
+    closeGame();
+    render();
+    return;
+  }
+  if (el.dataset.a === "cskip") {
+    cxSkip();
+    return;
+  }
+  const p = el.matches("button") && !busy ? (el.classList.add("wait"), el) : null;
+  Promise.resolve(act(el.dataset.a, el.dataset, e, el)).finally(() => p && p.classList.remove("wait"));
+});
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("details > summary");
+  if (!s)
+    return;
+  e.preventDefault();
+  const d = s.parentElement, b = d.querySelector(".hb");
+  if (d.open) {
+    if (d.dataset.closing)
+      return;
+    d.dataset.closing = 1;
+    anim(b, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 160, easing: "ease-in" }).finished.then(() => {
+      d.open = false;
+      delete d.dataset.closing;
+    });
+    if (RM) {
+      d.open = false;
+      delete d.dataset.closing;
+    }
+  } else {
+    d.open = true;
+    anim(b, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 260 });
+    hap("soft");
+  }
+});
+function openGame(html) {
+  const g = $("#game");
+  g.innerHTML = html;
+  anim(g.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+  return g.firstElementChild;
+}
+function closeGame() {
+  const g = $("#game"), ov = g.firstElementChild;
+  CX = null;
+  if (!ov)
+    return;
+  ov.style.pointerEvents = "none";
+  const done = () => {
+    if (g.firstElementChild === ov)
+      g.innerHTML = "";
+  };
+  anim(ov, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.03)" }], { duration: 240, easing: "ease-in" }).finished.then(done, done);
+  if (RM)
+    done();
+}
+function tick() {
+  if (!S)
+    return;
+  const L = livePending();
+  const p = $("[data-live=pending]");
+  if (p)
+    p.textContent = fmt(L.pending);
+  const b = $("[data-live=incbar]");
+  if (b)
+    b.style.width = Math.min(100, L.hours / INCOME_CAP_H * 100) + "%";
+  document.querySelectorAll("[data-end]").forEach((el) => {
+    const r = +el.dataset.end - nowS();
+    if (r <= 0 && !el.dataset.done) {
+      el.dataset.done = 1;
+      render();
+    } else
+      el.textContent = cd(r);
+  });
+  document.querySelectorAll("[data-prog]").forEach((el) => {
+    const [s, h] = el.dataset.prog.split("|").map(Number);
+    el.style.width = Math.min(100, (nowS() - s) / (h * 3600000) * 100) + "%";
+  });
+}
+setInterval(tick, 1000);
+setInterval(() => {
+  if (S && !$("#game").innerHTML && (tab === "home" || tab === "cats") && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))
+    render();
+}, 30000);
+async function boot() {
+  try {
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor("#140c2b");
+      tg.setBackgroundColor("#140c2b");
+      tg.setBottomBarColor && tg.setBottomBarColor("#140c2b");
+      tg.disableVerticalSwipes && tg.disableVerticalSwipes();
+    }
+  } catch (e) {}
+  if (!DEV && !(tg && tg.initData)) {
+    app.innerHTML = `<div class="splash"><div>${catSVG(catView(rollGenes(3), 3))}<h2 style="justify-content:center">Cat World</h2><p class="mu">Dieses Spiel läuft in Telegram.<br>Öffne es über den Bot-Chat mit dem Knopf <b>„Cat World spielen“</b>. \uD83D\uDC3E</p></div></div>`;
+    return;
+  }
+  app.innerHTML = `<div class="splash"><div class="load">${catSVG(catView(rollGenes(1), 0), { mood: "sleep" })}<p class="mu">Lade deine Katzen …</p></div></div>`;
+  try {
+    await api("me");
+  } catch (e) {
+    if (e.setup)
+      showSetup();
+    else
+      app.innerHTML = `<div class="splash"><div><div style="font-size:50px">\uD83D\uDE3F</div><p class="mu">${esc(e.message || "Verbindung fehlgeschlagen")}</p><button class="btn" onclick="location.reload()">Nochmal versuchen</button></div></div>`;
+    return;
+  }
+  app.innerHTML = "";
+  render();
+  soft($("main"), 12);
+  if (!ls.get("cw_intro")) {
+    ls.set("cw_intro", "1");
+    modal = { t: "intro" };
+    renderModal();
+  }
+}
+boot();
+</script></body></html>
